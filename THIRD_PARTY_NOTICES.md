@@ -33,3 +33,11 @@ Orbit 的**代码**以 MIT 许可证发布（见 [LICENSE](LICENSE)）。下面�
 `Sources/OrbitApp/Resources/BrandLogos/` 里的 logo 来自 [@lobehub/icons-static-png](https://github.com/lobehub/lobe-icons)（MIT 许可证），缩放到 256 px。
 
 各 logo 的商标权归其所有者所有（Anthropic、OpenAI、Google、Alibaba、Moonshot AI、Cursor、GitHub、Sourcegraph、Block、Ollama、Cline、LM Studio、Windsurf、ByteDance、Tencent、Qoder、JetBrains、DeepSeek 等），仅用于在用户自己生成的分享图中指代对应产品，不代表这些公司与 Orbit 有任何关联或认可。
+
+## Tabler 图标
+
+`Sources/OrbitApp/Resources/Tabler/` 里的界面图标来自 [Tabler Icons](https://tabler.io/icons)（线性 outline 版本），MIT 许可证：
+
+> Copyright (c) 2020-2026 Paweł Kuna. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the condition that the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+需要新图标时，从 https://github.com/tabler/tabler-icons/tree/main/icons/outline 取同名 SVG 放进这个目录，代码里用 `TIcon("名称")`（SwiftUI）或 `Tabler.image("名称")`（AppKit）。

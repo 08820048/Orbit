@@ -21,7 +21,7 @@ let package = Package(
         .executableTarget(
             name: "OrbitApp",
             dependencies: ["OrbitCore", .product(name: "Sparkle", package: "Sparkle")],
-            resources: [.copy("Resources/GlassIcons"), .copy("Resources/Backgrounds"), .copy("Resources/BrandLogos")],
+            resources: [.copy("Resources/GlassIcons"), .copy("Resources/Backgrounds"), .copy("Resources/BrandLogos"), .copy("Resources/Tabler")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(name: "OrbitCoreTests", dependencies: ["OrbitCore"]),

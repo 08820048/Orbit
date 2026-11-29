@@ -2,7 +2,8 @@ import AppKit
 import OrbitCore
 import SwiftUI
 
-// Design tokens from the approved Doop canvas (Sk4PPlUPfx), Glass style. Controls (buttons, segmented, toggle) get a subtle bevel; panels and backgrounds stay flat.
+// Design tokens from the approved Doop canvas 1P9XWTp5lc (UI v2): native macOS look, neutral greys, system blue only for the main
+// action and selection, light and dark follow the system. Flat everywhere: no gradients, bevels or glows.
 
 extension Color {
     init(hex: UInt32, opacity: Double = 1) {
@@ -31,49 +32,38 @@ extension Locale {
 }
 
 enum Theme {
-    static let window = Color.dynamic(dark: (0x0A0F1C, 1), light: (0xE8EFFA, 1))
-    static let sidebar = Color.dynamic(dark: (0xFFFFFF, 0.04), light: (0xFFFFFF, 0.55))
-    static let panel = Color.dynamic(dark: (0xFFFFFF, 0.06), light: (0xFFFFFF, 0.72))
-    static let control = Color.dynamic(dark: (0xFFFFFF, 0.09), light: (0x142868, 0.07))
-    static let text = Color.dynamic(dark: (0xEEF3FF, 1), light: (0x0F1A33, 1))
-    static let text2 = Color.dynamic(dark: (0x8FA3C8, 1), light: (0x5B6B8C, 1))
-    static let line = Color.dynamic(dark: (0xFFFFFF, 0.10), light: (0x142868, 0.10))
-    static let edge = Color.dynamic(dark: (0xFFFFFF, 0.16), light: (0xFFFFFF, 0.95))
-    static let accent = Color.dynamic(dark: (0x3B82F6, 1), light: (0x1F6BEA, 1))
-    static let accentHi = Color(hex: 0x7FB0FF)
-    static let accentLo = Color(hex: 0x0B47C4)
+    static let window = Color.dynamic(dark: (0x1C1C1E, 1), light: (0xF5F5F7, 1))
+    /// Cards, popovers, inspectors.
+    static let surface = Color.dynamic(dark: (0x2C2C2E, 1), light: (0xFFFFFF, 1))
+    /// The unified title bar strip.
+    static let toolbar = Color.dynamic(dark: (0x252527, 1), light: (0xECECEE, 1))
+    static let sidebar = surface
+    static let panel = surface
+    /// Control fill (secondary buttons, fields, segmented track).
+    static let control = Color.dynamic(dark: (0xFFFFFF, 0.08), light: (0x000000, 0.05))
+    /// Hover and selected neutral fill.
+    static let controlStrong = Color.dynamic(dark: (0xFFFFFF, 0.14), light: (0x000000, 0.09))
+    /// The selected segment: a raised white chip in light mode, a lighter chip in dark mode.
+    static let segment = Color.dynamic(dark: (0xFFFFFF, 0.16), light: (0xFFFFFF, 1))
+    static let text = Color.dynamic(dark: (0xF5F5F7, 1), light: (0x1D1D1F, 1))
+    static let text2 = Color.dynamic(dark: (0x98989D, 1), light: (0x6E6E73, 1))
+    static let text3 = Color.dynamic(dark: (0x636366, 1), light: (0xA1A1A6, 1))
+    static let line = Color.dynamic(dark: (0xFFFFFF, 0.08), light: (0x000000, 0.08))
+    static let edge = line
+    static let accent = Color.dynamic(dark: (0x0A84FF, 1), light: (0x007AFF, 1))
+    static let accentSoft = Color.dynamic(dark: (0x0A84FF, 0.22), light: (0x007AFF, 0.12))
+    static let accentHi = accent
+    static let accentLo = accent
+    static let danger = Color.dynamic(dark: (0xFF453A, 1), light: (0xFF3B30, 1))
 
-    // Control surfaces (secondary buttons, segmented trough, toggle track). Dark values follow the approved Doop spec.
-    static let glassTop = Color.dynamic(dark: (0xFFFFFF, 0.15), light: (0xFFFFFF, 0.95))
-    static let glassBottom = Color.dynamic(dark: (0xFFFFFF, 0.08), light: (0xFFFFFF, 0.60))
-    static let glassTopHover = Color.dynamic(dark: (0xFFFFFF, 0.20), light: (0xFFFFFF, 1.0))
-    static let glassBottomHover = Color.dynamic(dark: (0xFFFFFF, 0.12), light: (0xFFFFFF, 0.78))
-    static let glassPressed = Color.dynamic(dark: (0xFFFFFF, 0.05), light: (0x142868, 0.08))
-    static let glassHighlight = Color.dynamic(dark: (0xFFFFFF, 0.20), light: (0xFFFFFF, 1.0))
-    static let glassHairline = Color.dynamic(dark: (0xFFFFFF, 0.10), light: (0x000000, 0.10))
-    static let trough = Color.dynamic(dark: (0x000000, 0.22), light: (0x142868, 0.09))
-    static let troughShade = Color.dynamic(dark: (0x000000, 0.38), light: (0x000000, 0.10))
-}
+    // Kept for older call sites; all flat now.
+    static let glassHairline = line
+    static let trough = control
 
-/// Light edge on top and shade at the bottom, drawn just inside a rounded shape.
-private struct Bevel: View {
-    var radius: CGFloat
-    var top: Color
-    var bottom: Color = .clear
-    var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(
-            LinearGradient(stops: [.init(color: top, location: 0), .init(color: .clear, location: 0.3),
-                                   .init(color: .clear, location: 0.7), .init(color: bottom, location: 1)],
-                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
-    }
-}
-
-private enum Blue {
-    static let normal = [Color(hex: 0x5C9DFF), Color(hex: 0x3B82F6), Color(hex: 0x2D6CE3)]
-    static let hover = [Color(hex: 0x6BA7FF), Color(hex: 0x4A8EFA), Color(hex: 0x3877EA)]
-    static let pressed = [Color(hex: 0x2F6FE0), Color(hex: 0x2A66D6)]
-    /// Hairline around blue surfaces: a faint light edge, never a dark outline.
-    static let rim = Color.white.opacity(0.14)
+    /// Window background as an AppKit colour (for NSWindow).
+    static let nsWindow = NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        ? NSColor(srgbRed: 0x1C / 255.0, green: 0x1C / 255.0, blue: 0x1E / 255.0, alpha: 1)
+        : NSColor(srgbRed: 0xF5 / 255.0, green: 0xF5 / 255.0, blue: 0xF7 / 255.0, alpha: 1) }
 }
 
 /// Indices into the Glass icon pack (file number = index).
@@ -151,48 +141,58 @@ extension View {
 struct GlassButtonStyle: ButtonStyle {
     var primary = false
     func makeBody(configuration: Configuration) -> some View {
-        GlassButtonBody(configuration: configuration, primary: primary)
+        FlatButtonBody(configuration: configuration, primary: primary)
     }
 }
 
-private struct GlassButtonBody: View {
+/// Push button: flat fill, 28 pt tall. Primary is solid system blue; the rest a neutral fill that darkens on hover.
+private struct FlatButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let primary: Bool
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
 
-    private var pressed: Bool { configuration.isPressed }
-    private var hover: Bool { hovering && enabled && !pressed }
-
-    private var fill: LinearGradient {
-        let colors: [Color]
-        if primary {
-            colors = pressed ? Blue.pressed : hover ? Blue.hover : Blue.normal
-        } else {
-            colors = pressed ? [Theme.glassPressed, Theme.glassPressed]
-                : hover ? [Theme.glassTopHover, Theme.glassBottomHover] : [Theme.glassTop, Theme.glassBottom]
-        }
-        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
-    }
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let pressed = configuration.isPressed
         configuration.label
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(primary ? Color.white : Theme.text)
-            .shadow(color: primary ? .black.opacity(0.18) : .clear, radius: 0, y: 1)
-            .padding(.horizontal, 15).frame(height: 30)
-            .background(fill, in: shape)
-            .overlay {
-                if pressed { Bevel(radius: 9, top: Theme.troughShade) }
-                else { Bevel(radius: 9, top: primary ? .white.opacity(0.38) : Theme.glassHighlight, bottom: primary ? .black.opacity(0.14) : .clear) }
-            }
-            .overlay(shape.strokeBorder(primary ? Blue.rim : Theme.glassHairline, lineWidth: 0.5))
-            .shadow(color: primary && !pressed ? Theme.accent.opacity(0.28) : .clear, radius: 8, y: 5)
-            .offset(y: pressed ? 0.5 : 0)
-            .opacity(enabled ? 1 : 0.38)
+            .padding(.horizontal, 12).frame(height: 28)
+            .background(primary ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(hovering && enabled ? Theme.controlStrong : Theme.control),
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .brightness(primary ? (pressed ? -0.08 : hovering && enabled ? 0.05 : 0) : (pressed ? -0.03 : 0))
+            .opacity(enabled ? 1 : 0.4)
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: pressed)
+    }
+}
+
+/// A borderless icon (+ optional text) button for toolbars: grey, a neutral fill on hover, highlighted when `on`.
+struct IconButton: View {
+    let icon: String
+    var title: LocalizedStringKey?
+    var on = false
+    var help: String?
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                TIcon(icon, size: 16)
+                if let title { Text(title).font(.system(size: 13, weight: .medium)) }
+            }
+            .padding(.horizontal, title == nil ? 0 : 8)
+            .frame(minWidth: 30).frame(height: 28)
+            .foregroundStyle(on ? Theme.text : Theme.text2)
+            .background(on ? Theme.controlStrong : hovering && enabled ? Theme.control : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusable(false)
+        .opacity(enabled ? 1 : 0.35)
+        .onHover { hovering = $0 }
+        .help(help ?? "")
     }
 }
 
@@ -201,38 +201,37 @@ struct WindowBackground: View {
     var body: some View { Theme.window.ignoresSafeArea() }
 }
 
-/// Segmented control in the Glass style: a recessed trough with a raised blue pill for the selection.
+/// Segmented control: a neutral track with a raised chip for the selection, like the system's.
 struct GlassSegmented<T: Hashable>: View {
     let options: [T]
     let label: (T) -> String
     @Binding var selection: T
     var fill = false
+    var icon: ((T) -> String?)? = nil
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { option in
                 let on = selection == option
-                Text(LocalizedStringKey(label(option)))
-                    .font(.system(size: 12))
-                    .foregroundStyle(on ? Color.white : Theme.text2)
-                    .shadow(color: on ? .black.opacity(0.18) : .clear, radius: 0, y: 1)
-                    .frame(minWidth: 40, maxWidth: fill ? .infinity : nil).frame(height: 24)
-                    .background {
-                        if on {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(LinearGradient(colors: Blue.normal, startPoint: .top, endPoint: .bottom))
-                                .overlay(Bevel(radius: 6, top: .white.opacity(0.38)))
-                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Blue.rim, lineWidth: 0.5))
-                        }
+                HStack(spacing: 6) {
+                    if let name = icon?(option) { TIcon(name, size: 14) }
+                    Text(LocalizedStringKey(label(option))).font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(on ? Theme.text : Theme.text2)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 36, maxWidth: fill ? .infinity : nil).frame(height: 24)
+                .background {
+                    if on {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.segment)
+                            .shadow(color: .black.opacity(0.10), radius: 1, y: 1)
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { selection = option } }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(.easeOut(duration: 0.12)) { selection = option } }
             }
         }
-        .padding(3)
-        .background(Theme.trough, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay(Bevel(radius: 9, top: Theme.troughShade))
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.glassHairline, lineWidth: 0.5))
+        .padding(2)
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -261,21 +260,16 @@ struct TextTabs<T: Hashable>: View {
     }
 }
 
+/// Switch in the system's proportions: accent track when on, white knob.
 struct GlassToggle: View {
     @Binding var isOn: Bool
     var body: some View {
-        let track = Capsule()
-        track.fill(isOn ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x4F93FF), Color(hex: 0x2F74EC)], startPoint: .top, endPoint: .bottom))
-                        : AnyShapeStyle(Theme.trough))
-            .frame(width: 38, height: 22)
-            .overlay(Capsule().strokeBorder(
-                LinearGradient(colors: [isOn ? Color.black.opacity(0.3) : Theme.troughShade, .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
-            .overlay(track.strokeBorder(isOn ? Blue.rim : Theme.glassHairline, lineWidth: 0.5))
+        Capsule()
+            .fill(isOn ? Theme.accent : Theme.controlStrong)
+            .frame(width: 32, height: 19)
             .overlay(alignment: isOn ? .trailing : .leading) {
-                Circle().fill(LinearGradient(colors: [.white, Color(hex: 0xE4EAF5)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 18, height: 18).padding(2)
-                    .overlay(Circle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5).frame(width: 18, height: 18))
-                    .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+                Circle().fill(Color.white).frame(width: 15, height: 15).padding(2)
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
             }
             .contentShape(Capsule())
             .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isOn.toggle() } }
@@ -288,7 +282,12 @@ struct OScroll<Content: View>: View {
     static var flat: Bool { ProcessInfo.processInfo.environment["ORBIT_FLAT"] != nil }
     @ViewBuilder var content: Content
     var body: some View {
-        if Self.flat { content } else { ScrollView { content } }
+        if Self.flat {
+            // Offscreen renders: lay the content out at its natural height, pinned to the top and cut off at the bottom,
+            // so a long page does not push the title bar out of the picture.
+            content.fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .top).frame(maxWidth: .infinity).clipped()
+        } else { ScrollView { content } }
     }
 }
 
@@ -304,7 +303,7 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            GlassIcon(index: GI.timer, size: 84)
+            TIcon("chart-bar", size: 44, weight: 1.4).foregroundStyle(Theme.text3)
             Text("这段时间还没有记录").font(.system(size: 18, weight: .bold))
             Text(model.access == .granted
                  ? "换一个时间范围，或者点「刷新」重新读取。"

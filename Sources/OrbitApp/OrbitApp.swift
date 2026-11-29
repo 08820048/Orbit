@@ -281,8 +281,8 @@ struct MainView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .overlayPreferenceValue(TopBarActionsKey.self) { actions in
-            HStack(spacing: 10) { Spacer(); actions?.view }
-                .padding(.horizontal, 20).frame(height: 56)
+            HStack(spacing: 8) { Spacer(); actions?.view }
+                .padding(.horizontal, 16).frame(height: 52)
                 .frame(maxHeight: .infinity, alignment: .top)
         }
         // The bar sits in the window's top strip, level with the traffic lights.
@@ -290,33 +290,39 @@ struct MainView: View {
     }
 }
 
-/// Top menu: the two sections centred in the window's title strip.
+/// The unified title bar: the three sections as a segmented control in the middle, page actions on the right.
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
 
-    private static let items: [(title: String, icon: Int, section: AppModel.Section)] = [
-        (String(localized: "截图"), GI.capture, .screenshots), (String(localized: "分享"), GI.share, .share), (String(localized: "设置"), GI.gear, .settings),
+    private static let items: [(title: String, icon: String, section: AppModel.Section)] = [
+        (String(localized: "截图"), "photo", .screenshots), (String(localized: "分享"), "share", .share), (String(localized: "设置"), "settings", .settings),
     ]
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(Self.items, id: \.section) { item in
                 let selected = model.section == item.section
-                HStack(spacing: 7) {
-                    GlassIcon(index: item.icon, size: 20)
+                HStack(spacing: 6) {
+                    TIcon(item.icon, size: 15)
                     Text(item.title).font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(selected ? Theme.text : Theme.text2)
                 }
-                .padding(.leading, 10).padding(.trailing, 14).frame(height: 30)
+                .foregroundStyle(selected ? Theme.text : Theme.text2)
+                .padding(.horizontal, 14).frame(height: 26)
                 .background {
-                    if selected { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.control) }
+                    if selected {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.segment)
+                            .shadow(color: .black.opacity(0.10), radius: 1, y: 1)
+                    }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { model.section = item.section }
                 .accessibilityAddTraits(.isButton)
             }
         }
-        .frame(maxWidth: .infinity).frame(height: 56)
+        .padding(2)
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(maxWidth: .infinity).frame(height: 52)
+        .background(Theme.toolbar)
     }
 }
 

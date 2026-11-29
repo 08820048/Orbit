@@ -96,34 +96,41 @@ private struct ScreenshotsContent: View {
                 if capture.needsPermission { permissionBanner.padding(.top, 18) }
                 if records.isEmpty { empty.padding(.top, 60) } else { groups }
             }
-            .padding(.horizontal, 56).padding(.top, 22).padding(.bottom, 40)
+            .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .topBarActions { titleBarActions }
     }
 
-    /// One row at the top: filter and totals on the left, search, Finder and the capture button on the right.
+    /// Filter and totals on the left, Finder on the right. Search and the capture button live in the title bar.
     private var toolbarRow: some View {
         HStack(spacing: 14) {
             GlassSegmented(options: [CaptureKind?.none, .region, .window, .fullscreen], label: { $0?.label ?? String(localized: "全部") }, selection: $kind)
             Text("\(total) 张 · \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))")
                 .font(.system(size: 12)).foregroundStyle(Theme.text2).lineLimit(1)
             Spacer(minLength: 12)
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.text2)
+            IconButton(icon: "folder", title: "在 Finder 中显示", help: Self.shortPath(settings.folderPath)) { NSWorkspace.shared.open(settings.folderURL) }
+        }
+    }
+
+    /// Search field and capture button, shown in the title bar on this page.
+    private var titleBarActions: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                TIcon("search", size: 14).foregroundStyle(Theme.text3)
                 if CommandLine.arguments.contains("--render-check") {
-                    Text("搜索文件名、应用").font(.system(size: 12)).foregroundStyle(Theme.text2)   // offscreen renders cannot draw a text field
+                    Text("搜索文件名、应用").font(.system(size: 13)).foregroundStyle(Theme.text3)   // offscreen renders cannot draw a text field
+                    Spacer(minLength: 0)
                 } else {
-                    TextField("搜索文件名、应用", text: $search).textFieldStyle(.plain).font(.system(size: 12))
+                    TextField("搜索文件名、应用", text: $search).textFieldStyle(.plain).font(.system(size: 13))
                 }
             }
-            .padding(.horizontal, 10).frame(width: 220, height: 30)
-            .background(Theme.control, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            Button("在 Finder 中显示") { NSWorkspace.shared.open(settings.folderURL) }
-                .glassButton().help(Text(verbatim: Self.shortPath(settings.folderPath)))
+            .padding(.horizontal, 9).frame(width: 200, height: 28)
+            .background(Theme.control, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             Button { capture.startFromMenu() } label: {
-                Image(systemName: "camera.viewfinder").font(.system(size: 15, weight: .semibold)).frame(width: 22, height: 18)
+                HStack(spacing: 6) { TIcon("capture", size: 15); Text("截图") }
             }
-            .glassButton(primary: true).help(Text("截图"))
+            .glassButton(primary: true).help(Text("智能截图"))
         }
     }
 
@@ -132,11 +139,11 @@ private struct ScreenshotsContent: View {
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(sections, id: \.title) { section in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(section.title).font(.system(size: 15, weight: .semibold))
+                    Text(section.title).font(.system(size: 13, weight: .semibold))
                     Text("\(section.items.count) 张").font(.system(size: 12)).foregroundStyle(Theme.text2)
                 }
-                .padding(.top, 26).padding(.bottom, 12)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 260), spacing: 16, alignment: .top)], alignment: .leading, spacing: 18) {
+                .padding(.top, 24).padding(.bottom, 10)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 260), spacing: 16, alignment: .top)], alignment: .leading, spacing: 20) {
                     ForEach(section.items) { r in
                         ShotTile(record: r, capture: capture) { model.openShot = r }
                     }
@@ -147,7 +154,7 @@ private struct ScreenshotsContent: View {
 
     private var empty: some View {
         VStack(spacing: 10) {
-            Image(systemName: "camera.viewfinder").font(.system(size: 34)).foregroundStyle(Theme.accentHi)
+            TIcon("capture", size: 40, weight: 1.4).foregroundStyle(Theme.text3)
             Text(total == 0 ? "还没有截图" : String(localized: "没有符合条件的截图")).font(.system(size: 15, weight: .semibold))
             Text(total == 0 ? "按 \(settings.combo(.region).display) 截第一张。截图会保存在 \(Self.shortPath(settings.folderPath))。" : String(localized: "换一个筛选条件或搜索词试试。"))
                 .font(.system(size: 12)).foregroundStyle(Theme.text2)
@@ -157,7 +164,7 @@ private struct ScreenshotsContent: View {
 
     private var permissionBanner: some View {
         HStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            TIcon("alert-triangle", size: 16).foregroundStyle(.orange)
             Text("Orbit 还没有屏幕录制权限，现在无法截图。").font(.system(size: 13))
             Spacer()
             Button("打开系统设置") { ScreenPermission.request(); ScreenPermission.openSettings() }.glassButton(primary: true)
@@ -215,25 +222,24 @@ private struct ShotTile: View {
         VStack(alignment: .leading, spacing: 8) {
             // The picture sits in an overlay so a very wide or tall screenshot can never stretch the tile (and crowd its neighbours).
             Rectangle().fill(Theme.control)
-                .frame(height: 116).frame(maxWidth: .infinity)
+                .aspectRatio(16.0 / 10.0, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay {
                     if let image { Image(nsImage: image).resizable().scaledToFill() }
                 }
-                .overlay {
-                if hovering {
-                    Color.black.opacity(0.5)
-                    HStack(spacing: 8) {
-                        tileButton("doc.on.doc", primary: true) { capture.copy(record) }
-                        tileButton("pencil.tip.crop.circle") { capture.edit(record) }
-                        ShareLink(item: record.url) { tileIcon("square.and.arrow.up", primary: false) }.buttonStyle(.plain)
-                        tileButton("trash") { capture.delete(record) }
+                .overlay(alignment: .bottomTrailing) {
+                    if hovering {
+                        HStack(spacing: 6) {
+                            tileButton("copy", help: String(localized: "复制")) { capture.copy(record) }
+                            tileButton("pencil", help: String(localized: "编辑")) { capture.edit(record) }
+                            ShareLink(item: record.url) { tileIcon("share") }.buttonStyle(.plain).help(Text("分享"))
+                            tileButton("trash", help: String(localized: "移到废纸篓")) { capture.delete(record) }
+                        }
+                        .padding(8)
                     }
                 }
-            }
-            .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
             .onHover { hovering = $0 }
             .onTapGesture(perform: open)
             .onDrag { NSItemProvider(contentsOf: record.url) ?? NSItemProvider() }
@@ -247,7 +253,7 @@ private struct ShotTile: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.url.deletingPathExtension().lastPathComponent).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                Text(record.url.deletingPathExtension().lastPathComponent).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
                 Text(meta).font(.system(size: 11)).foregroundStyle(Theme.text2).lineLimit(1)
             }
         }
@@ -259,13 +265,13 @@ private struct ShotTile: View {
         return "\(record.kind.label) · \(record.pointSize.width) × \(record.pointSize.height)"
     }
 
-    private func tileIcon(_ name: String, primary: Bool) -> some View {
-        Image(systemName: name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).frame(width: 30, height: 30)
-            .background(primary ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.white.opacity(0.18)), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    private func tileIcon(_ name: String) -> some View {
+        TIcon(name, size: 15).foregroundStyle(.white).frame(width: 28, height: 28)
+            .background(Color(white: 0.12, opacity: 0.85), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
-    private func tileButton(_ name: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { tileIcon(name, primary: primary) }.buttonStyle(.plain)
+    private func tileButton(_ name: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { tileIcon(name) }.buttonStyle(.plain).help(help)
     }
 }
 
@@ -290,20 +296,21 @@ private struct ScreenshotDetail: View {
         HStack(alignment: .top, spacing: 34) {
             VStack(spacing: 14) {
                 HStack {
-                    Button { close() } label: { Text("‹ 全部截图").font(.system(size: 13)).foregroundStyle(Theme.accentHi) }.buttonStyle(.plain)
+                    IconButton(icon: "chevron-left", title: "全部截图") { close() }
                     Spacer()
                     if let i = index { Text("\(i + 1) / \(all.count)").font(.system(size: 13)).foregroundStyle(Theme.text2) }
                 }
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.panel)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface)
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
                     if let image {
-                        Image(nsImage: image).resizable().scaledToFit().padding(30).shadow(color: .black.opacity(0.4), radius: 16, y: 8)
+                        Image(nsImage: image).resizable().scaledToFit().padding(28).shadow(color: .black.opacity(0.18), radius: 10, y: 4)
                             .onTapGesture(count: 2) { capture.edit(record) }
                     }
                     HStack {
-                        arrow("chevron.left", enabled: (index ?? 0) > 0) { step(-1) }
+                        arrow("chevron-left", enabled: (index ?? 0) > 0) { step(-1) }
                         Spacer()
-                        arrow("chevron.right", enabled: index.map { $0 < all.count - 1 } ?? false) { step(1) }
+                        arrow("chevron-right", enabled: index.map { $0 < all.count - 1 } ?? false) { step(1) }
                     }
                     .padding(.horizontal, 16)
                 }
@@ -312,7 +319,7 @@ private struct ScreenshotDetail: View {
 
             info.frame(width: 300)
         }
-        .padding(.horizontal, 40).padding(.top, 8).padding(.bottom, 24)
+        .padding(.horizontal, 28).padding(.top, 12).padding(.bottom, 24)
         .task(id: record.id) { image = nil; image = await Thumbnails.image(for: record.url, maxPixel: 2400) }
         .focusable()
         .onKeyPress(.leftArrow) { step(-1); return .handled }
@@ -336,20 +343,20 @@ private struct ScreenshotDetail: View {
                 line("位置", Self.short(record.folder))
             }
             .padding(.top, 26)
-            VStack(alignment: .leading, spacing: 10) {
-                Button("复制") { capture.copy(record) }.glassButton(primary: true)
-                HStack(spacing: 10) {
-                    Button("编辑") { capture.edit(record) }.glassButton()
-                    Button("美化") { capture.edit(record, beautify: true) }.glassButton()
-                }
-                HStack(spacing: 10) {
-                    ShareLink(item: record.url) { Text("分享…") }.buttonStyle(GlassButtonStyle()).focusable(false)
-                    Button("在 Finder 中显示") { capture.reveal(record) }.glassButton()
-                }
-                Button("移到废纸篓") { trash() }.glassButton()
+            HStack(spacing: 8) {
+                Button { capture.copy(record) } label: { Label { Text("复制") } icon: { TIcon("copy", size: 15) } }.glassButton(primary: true)
+                Button { capture.edit(record) } label: { Label { Text("编辑") } icon: { TIcon("pencil", size: 15) } }.glassButton()
             }
-            .padding(.top, 28)
-            Text("键盘：← → 切换，E 编辑，⌫ 移到废纸篓，Esc 返回").font(.system(size: 11)).foregroundStyle(Theme.text2).padding(.top, 26)
+            .padding(.top, 26)
+            VStack(alignment: .leading, spacing: 2) {
+                IconButton(icon: "palette", title: "美化") { capture.edit(record, beautify: true) }
+                ShareLink(item: record.url) { HStack(spacing: 6) { TIcon("share", size: 16); Text("分享…").font(.system(size: 13, weight: .medium)) }.foregroundStyle(Theme.text2).padding(.horizontal, 8).frame(height: 28) }
+                    .buttonStyle(.plain)
+                IconButton(icon: "folder", title: "在 Finder 中显示") { capture.reveal(record) }
+                IconButton(icon: "trash", title: "移到废纸篓") { trash() }
+            }
+            .padding(.top, 14).padding(.leading, -8)
+            Text("键盘：← → 切换，E 编辑，⌫ 移到废纸篓，Esc 返回").font(.system(size: 11)).foregroundStyle(Theme.text3).padding(.top, 22)
             Spacer()
         }
     }
@@ -363,8 +370,9 @@ private struct ScreenshotDetail: View {
 
     private func arrow(_ name: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: name).font(.system(size: 13, weight: .bold)).frame(width: 36, height: 36)
-                .background(Theme.control, in: Circle())
+            TIcon(name, size: 16).foregroundStyle(Theme.text).frame(width: 32, height: 32)
+                .background(Theme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
         }
         .buttonStyle(.plain).opacity(enabled ? 1 : 0.25).disabled(!enabled)
     }
