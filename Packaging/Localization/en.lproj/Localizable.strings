@@ -445,3 +445,6 @@
 "先用「智能截图」框一块区域截一次，之后就能用这个快捷键重复同一块区域。" = "Capture an area with Smart Capture once, then this shortcut repeats the same area.";
 "区域截图" = "Region capture";
 "窗口截图" = "Window capture";
+"全部截图" = "All Screenshots";
+"旧截图移到废纸篓，可以找回" = "Old screenshots go to the Trash and can be restored";
+"更改…" = "Change…";

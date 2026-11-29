@@ -76,18 +76,17 @@ private struct QuickAccessView: View {
                 if hovering {
                     Color.black.opacity(0.5)
                     HStack(spacing: 10) {
-                        roundButton("doc.on.doc", primary: true) { actions.copy(); dismiss() }.help("复制")
-                        roundButton("pencil.tip.crop.circle") { actions.edit(); dismiss() }.help("编辑")
+                        roundButton("copy", primary: true) { actions.copy(); dismiss() }.help("复制")
+                        roundButton("pencil") { actions.edit(); dismiss() }.help("编辑")
                         roundButton("folder") { actions.reveal() }.help("在 Finder 中显示")
-                        ShareLink(item: record.url) { icon("square.and.arrow.up", primary: false) }.buttonStyle(.plain).help("分享")
+                        ShareLink(item: record.url) { icon("share", primary: false) }.buttonStyle(.plain).help("分享")
                         roundButton("trash") { actions.delete(); dismiss() }.help("删除")
                     }
                 }
                 VStack { HStack { Spacer(); closeButton }; Spacer() }.padding(6)
             }
             .frame(width: 252, height: 150)
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .onTapGesture { actions.open(); dismiss() }
             .onDrag { NSItemProvider(contentsOf: record.url) ?? NSItemProvider() }
 
@@ -101,7 +100,7 @@ private struct QuickAccessView: View {
             Capsule().fill(.white.opacity(0.12)).frame(height: 3)
                 .overlay(alignment: .leading) {
                     GeometryReader { g in
-                        Capsule().fill(hovering ? .white.opacity(0.25) : Color(red: 0.36, green: 0.62, blue: 1))
+                        Capsule().fill(hovering ? .white.opacity(0.25) : Color(red: 10/255, green: 132/255, blue: 1))
                             .frame(width: g.size.width * (hovering ? 1 : max(0, remaining / seconds)))
                     }
                 }
@@ -109,9 +108,9 @@ private struct QuickAccessView: View {
         }
         .padding(8)
         .frame(width: 268)
-        .background(Color(red: 0.12, green: 0.13, blue: 0.2).opacity(0.94), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+        .background(Color(red: 30/255, green: 30/255, blue: 32/255).opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
         .padding(20)   // room for the shadow inside the panel
         .foregroundStyle(.white)
         .onHover { hovering = $0 }
@@ -125,15 +124,14 @@ private struct QuickAccessView: View {
     private var kindTitle: String { record.kind == .window ? String(localized: "窗口截图") : record.kind == .fullscreen ? String(localized: "全屏截图") : String(localized: "区域截图") }
 
     private var closeButton: some View {
-        Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).frame(width: 20, height: 20)
+        TIcon("x", size: 11, weight: 2).frame(width: 20, height: 20)
             .background(.black.opacity(0.55), in: Circle()).contentShape(Circle())
             .onTapGesture { dismiss() }
     }
 
     private func icon(_ name: String, primary: Bool) -> some View {
-        Image(systemName: name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 38, height: 38)
-            .background(primary ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.36, green: 0.62, blue: 1), Color(red: 0.18, green: 0.42, blue: 0.89)], startPoint: .top, endPoint: .bottom))
-                        : AnyShapeStyle(.white.opacity(0.16)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        TIcon(name, size: 16).foregroundStyle(.white).frame(width: 34, height: 34)
+            .background(primary ? Color(red: 10/255, green: 132/255, blue: 1) : Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func roundButton(_ name: String, primary: Bool = false, action: @escaping () -> Void) -> some View {

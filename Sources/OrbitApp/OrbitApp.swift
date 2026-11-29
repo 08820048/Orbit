@@ -206,29 +206,29 @@ private struct MenuBarContent: View {
     var body: some View {
         let s = model.captureSettings
         ForEach([CaptureAction.region, .fullscreen], id: \.self) { action in
-            item(action.title, action: action, combo: s.combo(action))
+            item(action.title, icon: action == .region ? "capture" : "device-desktop", action: action, combo: s.combo(action))
         }
-        Menu("延时截图") {
+        Menu {
             ForEach([3, 5, 10], id: \.self) { sec in
                 Button("\(sec) 秒") { s.delaySeconds = sec; model.capture.perform(.delayed, fromUI: true) }
             }
-        }
-        item(CaptureAction.repeatLast.title, action: .repeatLast, combo: s.combo(.repeatLast))
+        } label: { Label { Text("延时截图") } icon: { Self.icon("clock") } }
+        item(CaptureAction.repeatLast.title, icon: "refresh", action: .repeatLast, combo: s.combo(.repeatLast))
         Divider()
-        Button("打开 Orbit") { WindowOpener.shared.showMain() }.keyboardShortcut("o")
-        Button("设置…") { model.section = .settings; WindowOpener.shared.showMain() }.keyboardShortcut(",")
+        Button { WindowOpener.shared.showMain() } label: { Label { Text("打开 Orbit") } icon: { Self.icon("photo") } }.keyboardShortcut("o")
+        Button { model.section = .settings; WindowOpener.shared.showMain() } label: { Label { Text("设置…") } icon: { Self.icon("settings") } }.keyboardShortcut(",")
         Button("检查更新…") { model.updater.checkForUpdates() }
         Divider()
         Button("退出 Orbit") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 
+    /// Menu icons are template images so the menu tints them (white on the highlighted row).
+    private static func icon(_ name: String) -> Image { Image(nsImage: Tabler.image(name, size: 16, weight: 1.6)) }
+
     @ViewBuilder
-    private func item(_ title: String, action: CaptureAction, combo: KeyCombo) -> some View {
-        if let shortcut = combo.shortcut {
-            Button(title) { model.capture.perform(action, fromUI: true) }.keyboardShortcut(shortcut)
-        } else {
-            Button(title) { model.capture.perform(action, fromUI: true) }
-        }
+    private func item(_ title: String, icon: String, action: CaptureAction, combo: KeyCombo) -> some View {
+        let button = Button { model.capture.perform(action, fromUI: true) } label: { Label { Text(title) } icon: { Self.icon(icon) } }
+        if let shortcut = combo.shortcut { button.keyboardShortcut(shortcut) } else { button }
     }
 }
 

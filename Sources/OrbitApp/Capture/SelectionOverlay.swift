@@ -404,7 +404,7 @@ final class OverlayView: NSView {
     // MARK: Drawing
 
     private static let ink = NSColor(srgbRed: 0.016, green: 0.03, blue: 0.08, alpha: 0.52)
-    private static let blue = NSColor(srgbRed: 0.36, green: 0.62, blue: 1, alpha: 1)
+    private static let blue = NSColor(srgbRed: 10/255.0, green: 132/255.0, blue: 1, alpha: 1)
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -498,10 +498,10 @@ final class OverlayView: NSView {
     /// 取消 · 标注 · 复制 · 保存, under the selection's bottom-right corner (or above it, or inside it, whichever fits).
     private func drawToolbar(below r: CGRect) {
         let items: [(symbol: String, title: String?, action: SelectionAction?)] = [
-            ("xmark", nil, nil),
-            ("pencil.tip.crop.circle", String(localized: "标注"), .edit),
-            ("doc.on.doc", String(localized: "复制"), .copy),
-            ("checkmark", String(localized: "保存"), .save),
+            ("x", nil, nil),
+            ("pencil", String(localized: "标注"), .edit),
+            ("copy", String(localized: "复制"), .copy),
+            ("check", String(localized: "保存"), .save),
         ]
         let font = NSFont.systemFont(ofSize: 13, weight: .medium)
         let pad: CGFloat = 5, h: CGFloat = 34, gap: CGFloat = 2
@@ -518,7 +518,7 @@ final class OverlayView: NSView {
         toolbarFrame = frame
 
         let bg = NSBezierPath(roundedRect: frame, xRadius: 12, yRadius: 12)
-        NSColor(srgbRed: 0.106, green: 0.122, blue: 0.169, alpha: 0.98).setFill()
+        NSColor(srgbRed: 30/255.0, green: 30/255.0, blue: 32/255.0, alpha: 0.96).setFill()
         bg.fill()
         NSColor.white.withAlphaComponent(0.14).setStroke()
         bg.lineWidth = 0.5
@@ -528,11 +528,10 @@ final class OverlayView: NSView {
         for (i, item) in items.enumerated() {
             let b = CGRect(x: x, y: frame.minY + pad, width: widths[i], height: h)
             if item.action == .save {
-                NSColor(srgbRed: 0.231, green: 0.51, blue: 0.965, alpha: 1).setFill()
+                NSColor(srgbRed: 10/255.0, green: 132/255.0, blue: 1, alpha: 1).setFill()
                 NSBezierPath(roundedRect: b, xRadius: 8, yRadius: 8).fill()
             }
-            let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold).applying(.init(paletteColors: [.white]))
-            let sym = NSImage(systemSymbolName: item.symbol, accessibilityDescription: item.title)?.withSymbolConfiguration(cfg)
+            let sym: NSImage? = Tabler.image(item.symbol, size: 16, weight: 1.75, color: .white)
             if let t = item.title {
                 let symSize = sym?.size ?? .zero
                 sym?.draw(in: CGRect(x: b.minX + 11, y: b.midY - symSize.height / 2, width: symSize.width, height: symSize.height))
@@ -571,7 +570,7 @@ final class OverlayView: NSView {
         let o = origin ?? CGPoint(x: (bounds.width - w) / 2, y: 46)
         let rect = NSRect(x: min(max(8, o.x), max(8, bounds.width - w - 8)), y: o.y, width: w, height: height)
         let path = NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8)
-        NSColor(srgbRed: 0.07, green: 0.09, blue: 0.16, alpha: 0.92).setFill()
+        NSColor(srgbRed: 30/255.0, green: 30/255.0, blue: 32/255.0, alpha: 0.92).setFill()
         path.fill()
         NSColor.white.withAlphaComponent(0.16).setStroke()
         path.lineWidth = 0.5

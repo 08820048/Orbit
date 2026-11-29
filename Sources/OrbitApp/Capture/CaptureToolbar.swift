@@ -48,14 +48,14 @@ private struct CaptureToolbarView: View {
     let pick: (CaptureAction?) -> Void
 
     private let items: [(CaptureAction, String, LocalizedStringKey)] = [
-        (.region, "viewfinder", "智能"), (.fullscreen, "display", "全屏"), (.delayed, "timer", "延时"),
+        (.region, "capture", "智能"), (.fullscreen, "device-desktop", "全屏"), (.delayed, "clock", "延时"),
     ]
 
     var body: some View {
         HStack(spacing: 4) {
             Button { pick(nil) } label: {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
-                    .frame(width: 30, height: 40).contentShape(Rectangle())
+                TIcon("x", size: 16)
+                    .frame(width: 32, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).help(Text("取消截图"))
             Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 22).padding(.horizontal, 4)
@@ -63,20 +63,20 @@ private struct CaptureToolbarView: View {
                 let on = model.current == action
                 Button { pick(action) } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                        Text(title).font(.system(size: 11))
+                        TIcon(symbol, size: 18)
+                        Text(title).font(.system(size: 11, weight: .medium))
                     }
-                    .frame(width: 56, height: 44)
-                    .background(on ? Color.white.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .frame(width: 58, height: 46)
+                    .background(on ? Color.white.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .foregroundStyle(.white)
-        .padding(6)
-        .background(Color(red: 0.11, green: 0.12, blue: 0.16).opacity(0.94), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+        .padding(5)
+        .background(Color(red: 30/255, green: 30/255, blue: 32/255).opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
         .padding(10)
     }
 }
