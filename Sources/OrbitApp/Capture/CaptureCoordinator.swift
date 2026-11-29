@@ -96,7 +96,7 @@ final class CaptureCoordinator: ObservableObject {
                     present(SelectionOverlay(frozen: screens, windows: [], mode: .display) { [weak self] r in self?.overlayDone(r, source: source) }, menu: menu, current: .fullscreen)
                 }
             case .repeatLast:
-                guard let area = lastRegion else { notice(String(localized: "还没有可以重复的区域"), String(localized: "先用「区域截图」截一次，之后就能用这个快捷键重复同一块区域。")); return }
+                guard let area = lastRegion else { notice(String(localized: "还没有可以重复的区域"), String(localized: "先用「智能截图」框一块区域截一次，之后就能用这个快捷键重复同一块区域。")); return }
                 let screens = try await CaptureService.freezeScreens(includeCursor: settings.includeCursor)
                 let center = CGPoint(x: area.rect.midX, y: area.rect.midY)
                 guard let f = screens.first(where: { $0.screen.frame == area.screenFrame }) ?? screens.first(where: { $0.screen.frame.contains(center) }),
@@ -104,12 +104,12 @@ final class CaptureCoordinator: ObservableObject {
                     notice(String(localized: "找不到上次的区域"), String(localized: "那块区域所在的显示器现在不可用。")); return
                 }
                 try finish(image, kind: .region, source: source, scale: Double(f.scale))
-            case .region, .delayed, .window:
+            case .region, .delayed:
                 async let frozen = CaptureService.freezeScreens(includeCursor: settings.includeCursor)
                 async let windows = CaptureService.windows()
                 let (f, w) = try await (frozen, windows)
-                present(SelectionOverlay(frozen: f, windows: w, mode: action == .window ? .window : .region) { [weak self] r in self?.overlayDone(r, source: source) },
-                        menu: menu, current: action == .window ? .window : .region)
+                present(SelectionOverlay(frozen: f, windows: w, mode: .smart) { [weak self] r in self?.overlayDone(r, source: source) },
+                        menu: menu, current: .region)
             }
         } catch {
             fail(error)
@@ -137,7 +137,7 @@ final class CaptureCoordinator: ObservableObject {
         handle(result, source: source)
     }
 
-    /// The window's capture button: starts a region capture and shows the floating menu to switch kind or close.
+    /// The window's capture button: starts a smart capture and shows the floating menu to switch kind or close.
     func startFromMenu() { perform(.region, fromUI: true, menu: true) }
 
     private func showMenu(over o: SelectionOverlay, current: CaptureAction) {
@@ -145,13 +145,12 @@ final class CaptureCoordinator: ObservableObject {
             guard let self, let o else { return }
             switch pick {
             case nil: o.cancel()
-            case .region?: o.setMode(.region)
-            case .window?: o.setMode(.window)
+            case .region?: o.setMode(.smart)
             case .fullscreen?: o.setMode(.display)
             case let next?: self.switchingTo = next; o.cancel()
             }
         }
-        o.onModeChange = { [weak self] m in self?.toolbar.model.current = m == .window ? .window : m == .display ? .fullscreen : .region }
+        o.onModeChange = { [weak self] m in self?.toolbar.model.current = m == .display ? .fullscreen : .region }
         toolbar.show(current: current)
     }
 
@@ -167,34 +166,38 @@ final class CaptureCoordinator: ObservableObject {
         switch result {
         case .cancelled:
             running = false
-        case let .region(image, scale, area):
+        case let .region(image, scale, area, action):
             defer { running = false }
             lastRegion = area
             if let data = try? JSONEncoder().encode(area) { UserDefaults.standard.set(data, forKey: "orbit.shot.lastRegion") }
-            do { try finish(image, kind: .region, source: source, scale: scale) } catch { fail(error) }
-        case let .display(image, scale):
+            do { try finish(image, kind: .region, source: source, scale: scale, action: action) } catch { fail(error) }
+        case let .display(image, scale, action):
             running = false
-            do { try finish(image, kind: .fullscreen, source: source, scale: scale) } catch { fail(error) }
-        case let .window(window):
+            do { try finish(image, kind: .fullscreen, source: source, scale: scale, action: action) } catch { fail(error) }
+        case let .window(window, action):
             Task {
                 defer { running = false }
                 do {
                     let image = try await CaptureService.captureWindow(window, includeCursor: settings.includeCursor)
                     let scale = NSScreen.screens.first(where: { $0.frame.intersects(window.frame) })?.backingScaleFactor ?? 2
-                    try finish(image, kind: .window, source: window.scWindow.owningApplication?.applicationName ?? source, scale: Double(scale))
+                    try finish(image, kind: .window, source: window.scWindow.owningApplication?.applicationName ?? source, scale: Double(scale), action: action)
                 } catch { fail(error) }
             }
         }
     }
 
-    private func finish(_ image: CGImage, kind: CaptureKind, source: String?, scale: Double) throws {
+    /// Saves the shot (every screenshot lands in the library), then: `copy` also puts it on the clipboard, `edit` opens the editor
+    /// instead of the corner thumbnail.
+    private func finish(_ image: CGImage, kind: CaptureKind, source: String?, scale: Double, action: SelectionAction = .save) throws {
         let record = try CaptureService.save(image, kind: kind, source: source, scale: scale, format: settings.format, folder: settings.folderURL)
         try store.add(record)
         libraryVersion += 1
         let thumb = NSImage(cgImage: image, size: NSSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale))
-        if settings.autoCopy { copy(record, image: thumb) }
+        if settings.autoCopy || action == .copy { copy(record, image: thumb) }
         if settings.playSound { Self.playShutter() }
-        if settings.showQuickPanel {
+        if action == .edit {
+            edit(record)
+        } else if settings.showQuickPanel {
             showQuickPanel(for: record, image: thumb)
         }
     }

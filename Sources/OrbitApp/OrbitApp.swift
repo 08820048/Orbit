@@ -205,7 +205,7 @@ private struct MenuBarContent: View {
 
     var body: some View {
         let s = model.captureSettings
-        ForEach([CaptureAction.region, .window, .fullscreen], id: \.self) { action in
+        ForEach([CaptureAction.region, .fullscreen], id: \.self) { action in
             item(action.title, action: action, combo: s.combo(action))
         }
         Menu("延时截图") {
@@ -723,8 +723,50 @@ enum CaptureSelfTest {
         exit(0)
     }
 
+    /// `--overlay-selftest <dir>`: drives the smart-capture overlay on a made-up frozen screen (hover, drag, adjust) and saves
+    /// what each state looks like, then confirms the selection and checks the crop.
+    static func overlayIfRequested() {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--overlay-selftest"), i + 1 < args.count, let screen = NSScreen.main else { return }
+        let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let scale = screen.backingScaleFactor
+        let size = NSSize(width: screen.frame.width * scale, height: screen.frame.height * scale)
+        let picture = NSImage(size: size, flipped: false) { rect in
+            if let photo = BackgroundStore.builtin("fjord") { photo.draw(in: rect) }
+            return true
+        }
+        guard let cg = picture.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        var result: SelectionResult?
+        let overlay = SelectionOverlay(frozen: [FrozenScreen(screen: screen, image: cg)], windows: [], mode: .smart) { result = $0 }
+        let view = OverlayView(frame: NSRect(origin: .zero, size: screen.frame.size), index: 0, frozen: FrozenScreen(screen: screen, image: cg), overlay: overlay)
+        func snap(_ name: String) {
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name))
+        }
+        snap("overlay-detect.png")
+        overlay.mouseDown(screen: 0, at: CGPoint(x: 300, y: 260), clickCount: 1, handle: nil, onToolbar: nil)
+        overlay.mouseDragged(screen: 0, to: CGPoint(x: 900, y: 640), square: false)
+        snap("overlay-drag.png")
+        overlay.mouseUp(screen: 0)
+        snap("overlay-adjust.png")
+        overlay.mouseDown(screen: 0, at: CGPoint(x: 900, y: 640), clickCount: 1, handle: .ne, onToolbar: nil)
+        overlay.mouseDragged(screen: 0, to: CGPoint(x: 1000, y: 700), square: false)
+        overlay.mouseUp(screen: 0)
+        snap("overlay-resized.png")
+        overlay.confirm(.save)
+        if case let .region(image, s, area, action)? = result {
+            FileHandle.standardError.write(Data("SELFTEST overlay region \(image.width)x\(image.height) scale \(s) rect \(area.rect) action \(action)\n".utf8))
+        } else {
+            FileHandle.standardError.write(Data("SELFTEST overlay FAILED: \(String(describing: result))\n".utf8))
+        }
+        exit(0)
+    }
+
     static func runIfRequested(_ model: AppModel) async {
         appsIfRequested()
+        overlayIfRequested()
         annotateIfRequested()
         beautifyIfRequested()
         editorIfRequested(model)

@@ -68,13 +68,13 @@ struct KeyCombo: Codable, Equatable {
 
 /// What a global shortcut does.
 enum CaptureAction: String, CaseIterable, Codable, Identifiable {
-    case region, window, fullscreen, delayed, repeatLast
+    /// `region` is the smart capture (window, display or a dragged region); the raw value stays so saved shortcuts keep working.
+    case region, fullscreen, delayed, repeatLast
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .region: String(localized: "区域截图")
-        case .window: String(localized: "窗口截图")
+        case .region: String(localized: "智能截图")
         case .fullscreen: String(localized: "全屏截图")
         case .delayed: String(localized: "延时截图")
         case .repeatLast: String(localized: "重复上一次区域")
@@ -86,7 +86,6 @@ enum CaptureAction: String, CaseIterable, Codable, Identifiable {
         let m = KeyCombo.control | KeyCombo.shift
         switch self {
         case .region: return KeyCombo(keyCode: UInt32(kVK_ANSI_4), modifiers: m)
-        case .window: return KeyCombo(keyCode: UInt32(kVK_ANSI_5), modifiers: m)
         case .fullscreen: return KeyCombo(keyCode: UInt32(kVK_ANSI_3), modifiers: m)
         case .delayed: return KeyCombo(keyCode: UInt32(kVK_ANSI_6), modifiers: m)
         case .repeatLast: return KeyCombo(keyCode: UInt32(kVK_ANSI_R), modifiers: m)

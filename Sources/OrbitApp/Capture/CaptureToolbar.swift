@@ -48,7 +48,7 @@ private struct CaptureToolbarView: View {
     let pick: (CaptureAction?) -> Void
 
     private let items: [(CaptureAction, String, LocalizedStringKey)] = [
-        (.region, "viewfinder", "区域"), (.window, "macwindow", "窗口"), (.fullscreen, "display", "全屏"), (.delayed, "timer", "延时"),
+        (.region, "viewfinder", "智能"), (.fullscreen, "display", "全屏"), (.delayed, "timer", "延时"),
     ]
 
     var body: some View {
