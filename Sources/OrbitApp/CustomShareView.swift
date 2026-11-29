@@ -123,7 +123,7 @@ struct ShareHubView: View {
                         .scaleEffect(s, anchor: .center)
                         .frame(width: size.width * s, height: size.height * s)
                         .clipShape(RoundedRectangle(cornerRadius: custom.doc.cornerRadius * s, style: .continuous))
-                        .shadow(color: .black.opacity(0.5), radius: 40, y: 24)
+                        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
             }
@@ -138,7 +138,7 @@ struct ShareHubView: View {
             ZStack {
                 if custom.totalApps == 0 {
                     VStack(spacing: 14) {
-                        GlassIcon(index: GI.layout, size: 84)
+                        TIcon("apps", size: 44, weight: 1.4).foregroundStyle(Theme.text3)
                         Text("还没有选择软件").font(.system(size: 18, weight: .bold))
                         Text("从这台 Mac 已安装的软件里挑出你想展示的，分组后生成分享图。")
                             .font(.system(size: 13)).foregroundStyle(Theme.text2)
@@ -152,7 +152,7 @@ struct ShareHubView: View {
                         .scaleEffect(s)
                         .frame(width: size.width * s, height: size.height * s)
                         .clipShape(RoundedRectangle(cornerRadius: custom.doc.cornerRadius * s, style: .continuous))
-                        .shadow(color: .black.opacity(0.55), radius: 40, y: 24)
+                        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
             }
@@ -172,22 +172,22 @@ struct ShareHubView: View {
         VStack(spacing: 0) {
             // The source decides everything below it, so it comes first; content / style is a second, lighter level.
             VStack(alignment: .leading, spacing: 16) {
-                GlassSegmented(options: ShareMode.allCases, label: \.rawValue, selection: $custom.doc.mode, fill: true)
+                GlassSegmented(options: ShareMode.allCases, label: \.rawValue, selection: $custom.doc.mode, fill: true,
+                               icon: { $0 == .usage ? "chart-bar" : "apps" })
                 TextTabs(options: InspectorTab.allCases, label: \.rawValue, selection: $tab)
             }
-            .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 6)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 4)
             OScroll {
                 VStack(alignment: .leading, spacing: 24) {
                     if tab == .content { contentPage } else { stylePage }
                 }
-                .padding(.horizontal, 24).padding(.vertical, 18).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(width: 340).frame(maxHeight: .infinity, alignment: .top)
-        // A floating panel: inset from the window edges so all four corners show, with a slight radius.
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.top, 4).padding(.trailing, 12).padding(.bottom, 12)
+        .frame(width: 320).frame(maxHeight: .infinity, alignment: .top)
+        // Flush with the window's right edge, like a system inspector.
+        .background(Theme.surface)
+        .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 1) }
     }
 
     @ViewBuilder
@@ -353,7 +353,7 @@ struct ShareHubView: View {
             ForEach(custom.doc.groups) { g in groupRow(g) }
             if let note = custom.presetNote {
                 HStack(alignment: .top, spacing: 8) {
-                    GlassIcon(index: GI.shield, size: 18)
+                    TIcon("shield-check", size: 16).foregroundStyle(Theme.text2)
                     Text(note).font(.system(size: 11)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 11).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
@@ -508,7 +508,7 @@ struct ShareHubView: View {
             TextField("分组名", text: Binding(get: { g.name }, set: { custom.rename(g.id, to: $0) }))
                 .textFieldStyle(.plain).font(.system(size: 13))
             Text("\(g.bundleIDs.count) 个").font(.system(size: 11)).foregroundStyle(Theme.text2)
-            Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.text2)
+            TIcon("x", size: 12, weight: 1.8).foregroundStyle(Theme.text2)
                 .contentShape(Rectangle()).onTapGesture { custom.removeGroup(g.id) }.help("删除分组")
         }
         .padding(.horizontal, 10).frame(height: 32)
@@ -657,7 +657,7 @@ struct AppPickerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                GlassIcon(index: GI.stats, size: 40)
+                TIcon("chart-bar", size: 32, weight: 1.4).foregroundStyle(Theme.text3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("选择软件").font(.system(size: 20, weight: .bold))
                     Text("来自这台 Mac 的「应用程序」；没有图标的工具（如 Claude Code）可以自己添加")
@@ -672,7 +672,7 @@ struct AppPickerSheet: View {
             }
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    GlassIcon(index: GI.search, size: 18)
+                    TIcon("search", size: 15).foregroundStyle(Theme.text3)
                     TextField("搜索软件名称…", text: $query).textFieldStyle(.plain).font(.system(size: 13))
                 }
                 .padding(.horizontal, 12).frame(height: 34)
@@ -691,7 +691,7 @@ struct AppPickerSheet: View {
                 ScrollView {
                     if filter != 1 && (!visibleTools.isEmpty || (filter == 0 && query.isEmpty)) {
                         HStack(spacing: 8) {
-                            GlassIcon(index: GI.terminal, size: 20)
+                            TIcon("terminal-2", size: 16).foregroundStyle(Theme.text2)
                             Text("检测到的终端工具").font(.system(size: 13, weight: .semibold))
                             Text(custom.detectedTools.isEmpty
                                  ? "没有在命令行里找到常见工具，可用下方「添加自定义软件」按名称添加"
@@ -778,7 +778,7 @@ struct AppPickerSheet: View {
             .strokeBorder(inActive ? Theme.accent : Theme.line, lineWidth: inActive ? 1.5 : 0.5))
         .overlay(alignment: .topTrailing) {
             if inActive {
-                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                TIcon("check", size: 10, weight: 2.2).foregroundStyle(.white)
                     .frame(width: 17, height: 17).background(Circle().fill(Theme.accent)).padding(7)
             }
         }
@@ -788,7 +788,7 @@ struct AppPickerSheet: View {
 
     private var addTile: some View {
         VStack(spacing: 6) {
-            Image(systemName: "plus").font(.system(size: 22, weight: .medium)).foregroundStyle(Theme.accent)
+            TIcon("plus", size: 22, weight: 1.6).foregroundStyle(Theme.accent)
                 .frame(width: 48, height: 48)
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .strokeBorder(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
@@ -823,7 +823,7 @@ struct AppPickerSheet: View {
             .strokeBorder(inActive ? Theme.accent : Theme.line, lineWidth: inActive ? 1.5 : 0.5))
         .overlay(alignment: .topTrailing) {
             if inActive {
-                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                TIcon("check", size: 10, weight: 2.2).foregroundStyle(.white)
                     .frame(width: 18, height: 18).background(Circle().fill(Theme.accent)).padding(8)
             }
         }
@@ -879,7 +879,7 @@ struct CustomAppSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                GlassIcon(index: GI.megaphone, size: 36)
+                TIcon("photo-plus", size: 30, weight: 1.4).foregroundStyle(Theme.text3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isNew ? "添加自定义软件" : String(localized: "编辑自定义软件")).font(.system(size: 15, weight: .bold))
                     Text("图片只保存在这台 Mac 上，不上传").font(.system(size: 11)).foregroundStyle(Theme.text2)

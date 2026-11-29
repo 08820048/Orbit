@@ -46,9 +46,8 @@ struct BeautifyPanel: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: 336, height: 560)
-        .background(Theme.window)
+        .background(Theme.surface)
         .foregroundStyle(Theme.text)
-        .environment(\.colorScheme, .dark)
     }
 
     private func section<C: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> C) -> some View {
@@ -221,7 +220,7 @@ struct BeautifyPanel: View {
             HStack {
                 Text("署名与水印").font(.system(size: 13))
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.text2)
+                TIcon("chevron-right", size: 13).foregroundStyle(Theme.text2)
                     .rotationEffect(.degrees(showMore ? 90 : 0))
             }
             .contentShape(Rectangle())

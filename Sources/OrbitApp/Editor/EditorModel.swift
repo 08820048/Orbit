@@ -24,15 +24,15 @@ final class EditorModel: ObservableObject {
         }
         var symbol: String {
             switch self {
-            case .select: "cursorarrow"
-            case .arrow: "arrow.up.right"
-            case .rectangle: "rectangle"
-            case .ellipse: "oval"
-            case .line: "line.diagonal"
-            case .text: "textformat"
-            case .marker: "1.circle"
-            case .highlight: "highlighter"
-            case .blur: "squareshape.split.2x2"
+            case .select: "pointer"
+            case .arrow: "arrow-up-right"
+            case .rectangle: "square"
+            case .ellipse: "circle"
+            case .line: "line"
+            case .text: "letter-t"
+            case .marker: "circle-number-1"
+            case .highlight: "highlight"
+            case .blur: "blur"
             case .crop: "crop"
             }
         }

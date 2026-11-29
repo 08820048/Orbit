@@ -46,7 +46,8 @@ struct EditorView: View {
             Button("复制") { controller.copyToClipboard() }.glassButton()
             SaveSplitButton(saveNew: { controller.saveAsNew() }, overwrite: { controller.overwriteOriginal() })
         }
-        .padding(.leading, 84).padding(.trailing, 20).frame(height: 52)
+        .padding(.leading, 84).padding(.trailing, 16).frame(height: 52)
+        .background(Theme.toolbar)
     }
 
     // MARK: Tools
@@ -57,21 +58,21 @@ struct EditorView: View {
             ForEach(EditorModel.Tool.allCases) { tool in
                 let on = model.tool == tool
                 toolGlyph(tool)
-                    .frame(width: 34, height: 30)
+                    .frame(width: 32, height: 28)
                     .foregroundStyle(on ? Theme.text : Theme.text2)
-                    .background { if on { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.control) } }
+                    .background { if on { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.controlStrong) } }
                     .contentShape(Rectangle())
                     .onTapGesture { model.tool = tool }
                     .help("\(tool.title)（\(tool.key.uppercased())）")
             }
             Rectangle().fill(Theme.line).frame(width: 1, height: 18).padding(.horizontal, 6)
-            iconButton("arrow.uturn.backward", enabled: model.canUndo, help: String(localized: "撤销（⌘Z）")) { model.undo() }
-            iconButton("arrow.uturn.forward", enabled: model.canRedo, help: String(localized: "重做（⇧⌘Z）")) { model.redo() }
+            iconButton("arrow-back-up", enabled: model.canUndo, help: String(localized: "撤销（⌘Z）")) { model.undo() }
+            iconButton("arrow-forward-up", enabled: model.canRedo, help: String(localized: "重做（⇧⌘Z）")) { model.redo() }
             Rectangle().fill(Theme.line).frame(width: 1, height: 18).padding(.horizontal, 6)
-            Image(systemName: "paintpalette").font(.system(size: 14, weight: .medium))
-                .frame(width: 34, height: 30)
+            TIcon("palette", size: 16)
+                .frame(width: 32, height: 28)
                 .foregroundStyle(model.beautifyOn ? Color.white : Theme.text2)
-                .background { if model.beautifyOn { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.accent) } }
+                .background { if model.beautifyOn { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accent) } }
                 .contentShape(Rectangle())
                 .onTapGesture {
                     // First click turns beautify on and opens the panel; after that the button only opens and closes the panel.
@@ -80,25 +81,13 @@ struct EditorView: View {
                 .help("美化：背景、边距、圆角、阴影、外框")
                 .popover(isPresented: $model.showBeautifyPanel, arrowEdge: .bottom) { BeautifyPanel(model: model) }
         }
-        .padding(3).background(Theme.control, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .padding(2).background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    /// The text tool is a plain "T": the system's text symbol turns into the word "格式" on Chinese systems.
-    @ViewBuilder
-    private func toolGlyph(_ tool: EditorModel.Tool) -> some View {
-        if tool == .text {
-            Text("T").font(.system(size: 17, weight: .semibold, design: .serif))
-        } else {
-            Image(systemName: tool.symbol).font(.system(size: 14, weight: .medium))
-        }
-    }
+    private func toolGlyph(_ tool: EditorModel.Tool) -> some View { TIcon(tool.symbol, size: 16) }
 
     private func iconButton(_ symbol: String, enabled: Bool, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 32, height: 30).foregroundStyle(Theme.text2)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).opacity(enabled ? 1 : 0.35).disabled(!enabled).help(help)
+        IconButton(icon: symbol, help: help, action: action).disabled(!enabled)
     }
 
     // MARK: Properties of the current tool (or of the selected annotation)
@@ -151,7 +140,7 @@ struct EditorView: View {
             case .marker:
                 colorSwatches
                 labeled("大小") { levelPicker(TextLevel.allCases, selection: model.textLevel, content: { level in
-                    Image(systemName: "circle.fill").font(.system(size: [8, 11, 15][level.rawValue - 1]))
+                    Circle().frame(width: [7, 10, 13][level.rawValue - 1], height: [7, 10, 13][level.rawValue - 1])
                 }) { level in
                     model.textLevel = level
                     model.restyleSelected { $0.fontSize = AnnotationScale.fontSize(level, imageWidth: model.imageSize.width) }
@@ -226,10 +215,10 @@ struct EditorView: View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { o in
                 let on = selection == o
-                content(o).foregroundStyle(on ? Color.white : Theme.text2)
-                    .frame(width: 34, height: 24)
+                content(o).foregroundStyle(on ? Theme.text : Theme.text2)
+                    .frame(width: 32, height: 22)
                     .background {
-                        if on { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accent) }
+                        if on { RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.segment).shadow(color: .black.opacity(0.1), radius: 1, y: 1) }
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { onSelect(o) }
@@ -280,23 +269,18 @@ private struct SaveSplitButton: View {
 
     var body: some View {
         HStack(spacing: 1) {
-            Button(action: saveNew) { Text("完成").font(.system(size: 13, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 30) }
+            Button(action: saveNew) { Text("完成").font(.system(size: 13, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 14).frame(height: 28) }
                 .buttonStyle(.plain)
-                .background(fill, in: UnevenRoundedRectangle(topLeadingRadius: 9, bottomLeadingRadius: 9, bottomTrailingRadius: 0, topTrailingRadius: 0, style: .continuous))
+                .background(Theme.accent, in: UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 7, bottomTrailingRadius: 0, topTrailingRadius: 0, style: .continuous))
             Menu {
                 Button("保存为新截图") { saveNew() }.keyboardShortcut("s", modifiers: .command)
                 Button("覆盖原图") { overwrite() }.keyboardShortcut("s", modifiers: [.command, .option])
             } label: {
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 26, height: 30)
-                    .background(fill, in: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 9, topTrailingRadius: 9, style: .continuous))
+                TIcon("chevron-down", size: 13, weight: 2).foregroundStyle(.white).frame(width: 24, height: 28)
+                    .background(Theme.accent, in: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 7, topTrailingRadius: 7, style: .continuous))
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26)
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 24)
         }
-        .shadow(color: Theme.accent.opacity(0.28), radius: 8, y: 5)
         .help("完成：保存为新截图，原图保留")
-    }
-
-    private var fill: LinearGradient {
-        LinearGradient(colors: [Color(hex: 0x5C9DFF), Color(hex: 0x3B82F6), Color(hex: 0x2D6CE3)], startPoint: .top, endPoint: .bottom)
     }
 }
