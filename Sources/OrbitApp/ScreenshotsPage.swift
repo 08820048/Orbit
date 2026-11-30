@@ -128,7 +128,7 @@ private struct ScreenshotsContent: View {
             .padding(.horizontal, 9).frame(width: 200, height: 28)
             .background(Theme.control, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             Button { capture.startFromMenu() } label: {
-                HStack(spacing: 6) { TIcon("capture", size: 15); Text("截图") }
+                HStack(spacing: 6) { TIcon("capture", size: 15); Text(String(localized: "action.capture", defaultValue: "截图", comment: "Button that starts a screenshot")) }
             }
             .glassButton(primary: true).help(Text("智能截图"))
         }

@@ -32,7 +32,7 @@ npm run deploy     # = astro build && wrangler pages deploy dist --project-name 
   ```sh
   ORBIT_STORE_PATH=/tmp/site.sqlite ORBIT_SAMPLE_SHOTS=1 ORBIT_SITE_SHOTS=1 ORBIT_FLAT=1 \
     build/Orbit.app/Contents/MacOS/Orbit --render-check /tmp/site                     # 中文
-  ... -AppleLanguages "(en)" --render-check /tmp/site-en                                # 英文
+  ... -AppleLanguages "(en)" -AppleLocale en_US --render-check /tmp/site-en                                # 英文
   build/Orbit.app/Contents/MacOS/Orbit --beautify-selftest /tmp/site-bf               # 标注 + 美化示例
   ```
 

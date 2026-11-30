@@ -56,7 +56,7 @@ h2 { font-size: clamp(36px, 5vw, 60px); line-height: 1.14; font-weight: 600; let
 .hero .facts { font-size: 14px; color: var(--text-2); margin-top: 22px; }
 .shot { position: relative; margin-top: 88px; }
 .shot > img { width: 100%; border-radius: 18px; box-shadow: 0 0 0 1px var(--line); }
-.capture-menu { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: #1b1f2b; border-radius: 16px; padding: 7px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 16px 40px rgba(0, 0, 0, 0.5); color: #fff; }
+.capture-menu { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: #1e1e20; border-radius: 14px; padding: 7px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 16px 40px rgba(0, 0, 0, 0.5); color: #fff; }
 .capture-menu .close { width: 34px; height: 48px; display: flex; align-items: center; justify-content: center; }
 .capture-menu .sep { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.14); margin: 0 4px; }
 .capture-menu .item { min-width: 66px; padding: 0 8px; height: 50px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; white-space: nowrap; }
