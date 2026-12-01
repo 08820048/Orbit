@@ -461,3 +461,7 @@
 "保存到截图库" = "Save to library";
 "原始大小" = "Actual size";
 "关闭贴图" = "Close pin";
+
+/* Smart capture: colour picker loupe */
+"复制颜色值" = "copy colour";
+"切换 RGB/HEX" = "RGB / HEX";

@@ -754,7 +754,16 @@ enum CaptureSelfTest {
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name))
         }
+        // Colour picker: the loupe follows the pointer; Shift switches the value between HEX and RGB.
+        overlay.mouseMoved(at: CGPoint(x: screen.frame.minX + screen.frame.width * 0.62, y: screen.frame.minY + screen.frame.height * 0.44))
         snap("overlay-detect.png")
+        let hexColor = overlay.colorUnderMouse()?.text(hex: true) ?? "nil"
+        overlay.toggleColorFormat()
+        snap("overlay-loupe-rgb.png")
+        FileHandle.standardError.write(Data("SELFTEST overlay colour \(hexColor) / \(overlay.colorUnderMouse()?.text(hex: false) ?? "nil")\n".utf8))
+        overlay.toggleColorFormat()
+        overlay.mouseMoved(at: CGPoint(x: screen.frame.maxX - 20, y: screen.frame.minY + 20))   // near a corner: the loupe flips inside
+        snap("overlay-loupe-corner.png")
         overlay.mouseDown(screen: 0, at: CGPoint(x: 300, y: 260), clickCount: 1, handle: nil, onToolbar: nil)
         overlay.mouseDragged(screen: 0, to: CGPoint(x: 900, y: 640), square: false)
         snap("overlay-drag.png")

@@ -155,9 +155,48 @@ final class SelectionOverlay {
 
     // MARK: Events (from the views)
 
-    func mouseMoved() {
-        mouse = NSEvent.mouseLocation
+    /// `location` is the pointer in global points (passed in only by the self-test).
+    func mouseMoved(at location: NSPoint = NSEvent.mouseLocation) {
+        mouse = location
         refresh()
+    }
+
+    // MARK: Colour picker
+
+    /// The magnifier with the colour under the pointer: shown while choosing and while dragging or resizing a frame,
+    /// not while a selection just sits there or is being drawn on.
+    var loupeVisible: Bool {
+        guard mode == .smart, !isLocked else { return false }
+        switch phase {
+        case .detecting, .pressing, .dragging, .resizing: return true
+        case .adjusting, .moving: return false
+        }
+    }
+
+    var colorUsesHex = ColorLoupe.usesHex
+
+    func toggleColorFormat() {
+        colorUsesHex.toggle()
+        ColorLoupe.usesHex = colorUsesHex
+        refresh()
+    }
+
+    /// The colour under the pointer, as shown in the loupe.
+    func colorUnderMouse() -> ColorLoupe.Sample? {
+        guard let i = hoveredScreen else { return nil }
+        let f = frozen[i]
+        let local = CGPoint(x: mouse.x - f.screen.frame.minX, y: mouse.y - f.screen.frame.minY)
+        let (x, y) = ColorLoupe.pixel(at: local, in: f.image, scale: f.scale, viewHeight: f.screen.frame.height)
+        return ColorLoupe.sample(f.image, x: x, y: y)
+    }
+
+    /// `C`: copies the colour under the pointer and ends the capture, like Snipaste.
+    func copyColor() {
+        guard loupeVisible, let sample = colorUnderMouse() else { return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(sample.text(hex: colorUsesHex), forType: .string)
+        cancel()
     }
 
     func mouseDown(screen: Int, at p: CGPoint, clickCount: Int, handle: Handle?, onToolbar: SelectionAction?) {
@@ -507,6 +546,15 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     override func mouseMoved(with event: NSEvent) { MainActor.assumeIsolated { overlay.mouseMoved() } }
 
+    /// Shift on its own switches the loupe between HEX and RGB; while the mouse is down it locks the ratio instead.
+    private var shiftDown = false
+    override func flagsChanged(with event: NSEvent) {
+        let shift = event.modifierFlags.contains(.shift)
+        defer { shiftDown = shift }
+        guard shift, !shiftDown, NSEvent.pressedMouseButtons == 0 else { return }
+        MainActor.assumeIsolated { if overlay.loupeVisible { overlay.toggleColorFormat() } }
+    }
+
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         MainActor.assumeIsolated {
@@ -542,6 +590,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 case "s": if overlay.isAdjusting { overlay.confirm(.save) }
                 default: break
                 }
+                return
+            }
+            if chars == "c", overlay.loupeVisible {
+                overlay.copyColor()
                 return
             }
             if overlay.isAdjusting, let tool = QuickAnnotator.Tool.allCases.first(where: { $0.key == chars }) {
@@ -589,6 +641,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 Self.ink.setFill()
                 bounds.fill()
             }
+            drawLoupe()
         }
         window?.invalidateCursorRects(for: self)
     }
@@ -753,6 +806,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         field.removeFromSuperview()
         window?.makeFirstResponder(self)
         needsDisplay = true
+    }
+
+    private func drawLoupe() {
+        guard overlay.loupeVisible, overlay.hoveredScreen == index else { return }
+        let f = frozen.screen.frame
+        let p = CGPoint(x: overlay.mouse.x - f.minX, y: overlay.mouse.y - f.minY)
+        if let t = toolbarFrame, t.contains(p) { return }
+        ColorLoupe.draw(at: p, image: frozen.image, scale: frozen.scale, bounds: bounds, useHex: overlay.colorUsesHex)
     }
 
     private func drawHint() {
