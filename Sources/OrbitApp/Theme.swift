@@ -35,8 +35,6 @@ enum Theme {
     static let window = Color.dynamic(dark: (0x1C1C1E, 1), light: (0xF5F5F7, 1))
     /// Cards, popovers, inspectors.
     static let surface = Color.dynamic(dark: (0x2C2C2E, 1), light: (0xFFFFFF, 1))
-    /// The unified title bar strip.
-    static let toolbar = Color.dynamic(dark: (0x252527, 1), light: (0xECECEE, 1))
     static let sidebar = surface
     static let panel = surface
     /// Control fill (secondary buttons, fields, segmented track).

@@ -47,7 +47,6 @@ struct EditorView: View {
             SaveSplitButton(saveNew: { controller.saveAsNew() }, overwrite: { controller.overwriteOriginal() })
         }
         .padding(.leading, 84).padding(.trailing, 16).frame(height: 52)
-        .background(Theme.toolbar)
     }
 
     // MARK: Tools

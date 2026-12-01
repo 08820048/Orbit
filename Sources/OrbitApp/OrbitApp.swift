@@ -289,7 +289,7 @@ struct MainView: View {
     }
 }
 
-/// The unified title bar: the three sections as a segmented control in the middle, page actions on the right.
+/// The unified title bar, on the window's own background (no strip of its own): the three sections as a segmented control in the middle, page actions on the right.
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
 
@@ -321,7 +321,6 @@ struct TopBar: View {
         .padding(2)
         .background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .frame(maxWidth: .infinity).frame(height: 52)
-        .background(Theme.toolbar)
     }
 }
 
