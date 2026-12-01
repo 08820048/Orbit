@@ -7,9 +7,8 @@ import SwiftUI
 /// started from a terminal or by a tool that does not activate it.
 final class OrbitAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Orbit lives in the menu bar: with the Dock icon hidden it is an accessory app.
-        let showDock = UserDefaults.standard.object(forKey: "orbit.showDock") as? Bool ?? true
-        NSApp.setActivationPolicy(showDock ? .regular : .accessory)
+        // Orbit lives in the menu bar (LSUIElement, so no Dock icon flashes up at launch); the Dock icon is opt-in in settings.
+        NSApp.setActivationPolicy(CaptureSettings.storedShowDockIcon ? .regular : .accessory)
         NSApp.activate(ignoringOtherApps: true)
         // The SwiftUI window may not exist yet: make it key as soon as it does.
         DispatchQueue.main.async { Self.focusMainWindow() }

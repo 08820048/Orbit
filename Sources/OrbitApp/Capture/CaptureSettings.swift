@@ -129,7 +129,7 @@ final class CaptureSettings: ObservableObject {
         playSound = d.object(forKey: "orbit.shot.sound") as? Bool ?? true
         includeCursor = d.object(forKey: "orbit.shot.cursor") as? Bool ?? false
         autoCleanDays = d.object(forKey: "orbit.shot.cleanDays") as? Int ?? 0
-        showDockIcon = d.object(forKey: "orbit.showDock") as? Bool ?? true
+        showDockIcon = Self.storedShowDockIcon
         combos = Self.loadCombos(d)
     }
 
@@ -138,6 +138,9 @@ final class CaptureSettings: ObservableObject {
     func combo(_ a: CaptureAction) -> KeyCombo { combos[a] ?? a.defaultCombo }
 
     func resetCombos() { combos = Dictionary(uniqueKeysWithValues: CaptureAction.allCases.map { ($0, $0.defaultCombo) }) }
+
+    /// Whether the Dock icon is on. Off unless turned on in settings: like other menu bar tools, Orbit runs from the menu bar.
+    static var storedShowDockIcon: Bool { UserDefaults.standard.object(forKey: "orbit.showDock") as? Bool ?? false }
 
     func applyActivationPolicy() {
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
