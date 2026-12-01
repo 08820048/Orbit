@@ -435,7 +435,6 @@
 "重置" = "Reset";
 "智能截图" = "Smart Capture";
 "智能" = "Smart";
-"标注" = "Annotate";
 "拖动边角调整" = "Drag edges to adjust";
 "框内拖动移动" = "drag inside to move";
 "或双击保存" = "or double-click to save";
@@ -449,3 +448,16 @@
 "全部截图" = "All Screenshots";
 "旧截图移到废纸篓，可以找回" = "Old screenshots go to the Trash and can be restored";
 "更改…" = "Change…";
+
+/* Smart capture: drawing on the selection, pins */
+"画笔" = "Pen";
+"橡皮擦" = "Eraser";
+"撤销" = "Undo";
+"重做" = "Redo";
+"放下工具" = "put tool down";
+"在编辑器中打开：更多工具与美化" = "Open in editor: more tools and beautify";
+"贴到屏幕上" = "Pin to screen";
+"点击或拖过标注即可擦除" = "Click or drag across marks to erase them";
+"保存到截图库" = "Save to library";
+"原始大小" = "Actual size";
+"关闭贴图" = "Close pin";

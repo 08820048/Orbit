@@ -606,4 +606,16 @@ private func session(_ id: String, _ start: String, _ end: String, _ source: Usa
         #expect(grown.shape == .highlight(CGRect(x: 10, y: 10, width: 190, height: 20)))
         #expect(AnnotationColor.highlighters.count == 4)
     }
+
+    @Test func penStrokeIsHitAlongItsPathOnly() {
+        var p = Annotation(shape: .pen(points: [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 100, y: 100)]))
+        p.lineWidth = 4
+        #expect(p.hit(CGPoint(x: 50, y: 3), tolerance: 2))               // near the first segment
+        #expect(p.hit(CGPoint(x: 101, y: 60), tolerance: 2))             // near the second
+        #expect(!p.hit(CGPoint(x: 50, y: 50), tolerance: 2))             // inside the corner, away from the stroke
+        #expect(p.bounds == CGRect(x: -2, y: -2, width: 104, height: 104))
+        #expect(p.moved(by: CGVector(dx: 10, dy: 5)).shape == .pen(points: [CGPoint(x: 10, y: 5), CGPoint(x: 110, y: 5), CGPoint(x: 110, y: 105)]))
+        #expect(p.handles.isEmpty)
+        #expect(p.resized(.end, to: .zero, constrain: false) == p)
+    }
 }

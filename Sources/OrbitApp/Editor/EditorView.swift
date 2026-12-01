@@ -102,7 +102,7 @@ struct EditorView: View {
         case .blur: return .blur
         case .marker: return .marker
         case .highlight: return .highlight
-        case .arrow, .rectangle, .ellipse, .line: return .stroke
+        case .arrow, .rectangle, .ellipse, .line, .pen: return .stroke
         case .select:
             switch shape {
             case .text: return .text

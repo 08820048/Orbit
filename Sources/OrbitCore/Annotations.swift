@@ -38,6 +38,8 @@ public enum AnnotationShape: Equatable, Sendable {
     case marker(center: CGPoint)
     /// A translucent rectangle laid over text, like a highlighter pen.
     case highlight(CGRect)
+    /// A freehand stroke through `points`, in the order they were drawn.
+    case pen(points: [CGPoint])
 }
 
 public enum BlurMode: String, Equatable, Sendable, CaseIterable {
@@ -103,6 +105,10 @@ extension Annotation {
         case let .marker(c):
             let r = markerRadius
             return CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+        case let .pen(points):
+            guard let first = points.first else { return .null }
+            let r = points.dropFirst().reduce(CGRect(origin: first, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
+            return r.insetBy(dx: -pad, dy: -pad)
         }
     }
 
@@ -131,6 +137,10 @@ extension Annotation {
             return bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(p)
         case let .marker(c):
             return hypot(p.x - c.x, p.y - c.y) <= markerRadius + tolerance
+        case let .pen(points):
+            guard let first = points.first else { return false }
+            if points.count == 1 { return hypot(p.x - first.x, p.y - first.y) <= reach }
+            return zip(points, points.dropFirst()).contains { Self.distance(from: p, toSegment: $0, $1) <= reach }
         }
     }
 
@@ -146,6 +156,7 @@ extension Annotation {
         case let .highlight(r): a.shape = .highlight(r.offsetBy(dx: d.dx, dy: d.dy))
         case let .marker(c): a.shape = .marker(center: m(c))
         case let .text(o, s): a.shape = .text(origin: m(o), string: s)
+        case let .pen(points): a.shape = .pen(points: points.map(m))
         }
         return a
     }
@@ -155,7 +166,7 @@ extension Annotation {
         switch shape {
         case let .arrow(a, b), let .line(a, b): return [(.start, a), (.end, b)]
         case let .rectangle(r), let .ellipse(r), let .blur(r), let .highlight(r): return RectGeometry.handles(of: r)
-        case .text, .marker: return []
+        case .text, .marker, .pen: return []
         }
     }
 
@@ -173,7 +184,7 @@ extension Annotation {
         case let .ellipse(r): a.shape = .ellipse(RectGeometry.resize(r, handle: handle, to: point, square: constrain))
         case let .blur(r): a.shape = .blur(RectGeometry.resize(r, handle: handle, to: point, square: constrain))
         case let .highlight(r): a.shape = .highlight(RectGeometry.resize(r, handle: handle, to: point, square: constrain))
-        case .text, .marker: break
+        case .text, .marker, .pen: break
         }
         return a
     }

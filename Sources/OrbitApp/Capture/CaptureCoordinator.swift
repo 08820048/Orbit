@@ -29,6 +29,7 @@ final class CaptureCoordinator: ObservableObject {
     private var hiddenForCapture = false
     private let quick = QuickAccessController()
     private let toolbar = CaptureToolbarController()
+    private let pins = PinController()
     /// Set while the floating menu swaps the running selection for another capture kind.
     private var switchingTo: CaptureAction?
     private var hotKeyIDs: [CaptureAction: UInt32] = [:]
@@ -170,9 +171,11 @@ final class CaptureCoordinator: ObservableObject {
             defer { running = false }
             lastRegion = area
             if let data = try? JSONEncoder().encode(area) { UserDefaults.standard.set(data, forKey: "orbit.shot.lastRegion") }
+            if action == .pin { pin(image, scale: scale, at: area.rect, kind: .region, source: source); return }
             do { try finish(image, kind: .region, source: source, scale: scale, action: action) } catch { fail(error) }
         case let .display(image, scale, action):
             running = false
+            if action == .pin { pin(image, scale: scale, at: nil, kind: .fullscreen, source: source); return }
             do { try finish(image, kind: .fullscreen, source: source, scale: scale, action: action) } catch { fail(error) }
         case let .window(window, action):
             Task {
@@ -180,6 +183,10 @@ final class CaptureCoordinator: ObservableObject {
                 do {
                     let image = try await CaptureService.captureWindow(window, includeCursor: settings.includeCursor)
                     let scale = NSScreen.screens.first(where: { $0.frame.intersects(window.frame) })?.backingScaleFactor ?? 2
+                    if action == .pin {
+                        pin(image, scale: Double(scale), at: window.frame, kind: .window, source: window.scWindow.owningApplication?.applicationName ?? source)
+                        return
+                    }
                     try finish(image, kind: .window, source: window.scWindow.owningApplication?.applicationName ?? source, scale: Double(scale), action: action)
                 } catch { fail(error) }
             }
@@ -199,6 +206,14 @@ final class CaptureCoordinator: ObservableObject {
             edit(record)
         } else if settings.showQuickPanel {
             showQuickPanel(for: record, image: thumb)
+        }
+    }
+
+    /// Pins the shot to the screen where it was taken. It goes into the library only when saved from the pin's menu.
+    private func pin(_ image: CGImage, scale: Double, at frame: CGRect?, kind: CaptureKind, source: String?) {
+        pins.pin(image, scale: scale, at: frame) { [weak self] image in
+            guard let self else { return }
+            do { try self.finish(image, kind: kind, source: source, scale: scale) } catch { self.fail(error) }
         }
     }
 

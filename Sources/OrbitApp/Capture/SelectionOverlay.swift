@@ -1,12 +1,14 @@
 import AppKit
+import Combine
 import OrbitCore
+import SwiftUI
 
 /// `smart`: hover to frame a window (or the whole display over the desktop), click to take it, or drag a region; the frame then
 /// stays adjustable until it is confirmed. `display`: pick a whole display (full-screen capture on several displays).
 enum SelectionMode { case smart, display }
 
 /// What to do with the shot once it is taken.
-enum SelectionAction { case save, copy, edit }
+enum SelectionAction { case save, copy, edit, pin }
 
 enum SelectionResult {
     /// The cropped pixels, ready to save.
@@ -55,6 +57,13 @@ final class SelectionOverlay {
     private(set) var phase: Phase = .detecting
     private(set) var selection: Selection?
     private(set) var mouse: NSPoint = NSEvent.mouseLocation
+
+    /// Marks drawn on the selection before it is taken (the toolbar's tools).
+    let annotator = QuickAnnotator()
+    /// The selected pixels, cut once a tool is picked; annotations are drawn over these and rendered into them.
+    private(set) var annotationBase: CGImage?
+    /// Mouse is down with a drawing tool.
+    private var annotating = false
 
     init(frozen: [FrozenScreen], windows: [CapturableWindow], mode: SelectionMode, completion: @escaping (SelectionResult) -> Void) {
         self.frozen = frozen; self.windows = windows; self.mode = mode; self.completion = completion
@@ -119,6 +128,19 @@ final class SelectionOverlay {
 
     var isAdjusting: Bool { selection != nil }
 
+    /// Once a tool is picked (or something is drawn) the selection stays put, so the marks stay where they were drawn.
+    var isLocked: Bool { selection != nil && (annotator.tool != nil || annotator.hasContent) }
+
+    /// A point of `selection`'s overlay view in the annotations' image space (pixels of the selection, origin top-left).
+    func imagePoint(_ p: CGPoint) -> CGPoint {
+        guard let sel = selection else { return p }
+        let s = pixelScale(sel.screen)
+        return CGPoint(x: (p.x - sel.rect.minX) * s, y: (sel.rect.maxY - p.y) * s)
+    }
+
+    /// A few points, in image pixels: how close the eraser has to come to a mark.
+    private var eraseTolerance: Double { Double(selection.map { pixelScale($0.screen) } ?? 2) * 6 }
+
     static func rect(from a: CGPoint, to b: CGPoint, square: Bool) -> CGRect {
         var dx = b.x - a.x, dy = b.y - a.y
         if square { let side = max(abs(dx), abs(dy)); dx = dx < 0 ? -side : side; dy = dy < 0 ? -side : side }
@@ -145,6 +167,17 @@ final class SelectionOverlay {
             finish(.display(f.image, scale: Double(f.scale), action: .save))
             return
         }
+        if isLocked, let s = selection {
+            guard s.screen == screen, s.rect.contains(p) else { return }
+            if annotator.tool == nil {
+                if clickCount >= 2 { confirm(.save) }
+                return
+            }
+            annotating = true
+            annotator.begin(at: imagePoint(p), tolerance: eraseTolerance)
+            refresh()
+            return
+        }
         if let s = selection, s.screen == screen {
             if let onToolbar { confirm(onToolbar); return }
             if let handle { phase = .resizing(handle: handle, original: s.rect); return }
@@ -162,6 +195,11 @@ final class SelectionOverlay {
 
     func mouseDragged(screen: Int, to p: CGPoint, square: Bool) {
         mouse = NSEvent.mouseLocation
+        if annotating {
+            annotator.drag(to: imagePoint(p), constrain: square, tolerance: eraseTolerance)
+            refresh()
+            return
+        }
         let bounds = CGRect(origin: .zero, size: screenSize(screen))
         switch phase {
         case let .pressing(s, start) where s == screen:
@@ -187,6 +225,12 @@ final class SelectionOverlay {
     }
 
     func mouseUp(screen: Int) {
+        if annotating {
+            annotating = false
+            annotator.end()
+            refresh()
+            return
+        }
         switch phase {
         case let .pressing(s, _) where s == screen:
             // A click: take the framed window or display, still adjustable.
@@ -215,15 +259,45 @@ final class SelectionOverlay {
         refresh()
     }
 
-    /// Right-click: back to choosing while a selection is up; otherwise leave.
+    /// Right-click: puts the drawing tool down; with nothing drawn, back to choosing while a selection is up; otherwise leave.
     func rightClick() {
+        if annotator.tool != nil { setTool(nil); return }
+        if annotator.hasContent { return }
         if selection != nil { selection = nil; phase = .detecting; refresh() } else { cancel() }
+    }
+
+    /// Picks a drawing tool (the same one again puts it down). The first pick cuts the selected pixels to draw on.
+    func setTool(_ tool: QuickAnnotator.Tool?) {
+        guard var sel = selection else { return }
+        let next = annotator.tool == tool ? nil : tool
+        if next != nil, annotationBase == nil {
+            // Snap to whole points so the pixels cut now are exactly the ones taken later.
+            let f = frozen[sel.screen]
+            let r = sel.rect.integral.intersection(CGRect(origin: .zero, size: f.screen.frame.size))
+            guard let base = f.crop(r) else { return }
+            if r != sel.rect { sel.rect = r; sel.window = nil; sel.wholeDisplay = false; selection = sel }
+            annotationBase = base
+            annotator.pixelScale = Double(f.scale)
+            annotator.imageBounds = CGRect(x: 0, y: 0, width: base.width, height: base.height)
+        }
+        annotator.tool = next
+        phase = .adjusting
+        releaseBaseIfUnused()
+        refresh()
+    }
+
+    func undo() { annotator.undo(); releaseBaseIfUnused(); refresh() }
+    func redo() { annotator.redo(); refresh() }
+
+    /// Nothing drawn and no tool: the selection can be adjusted again, so the cut pixels are stale.
+    private func releaseBaseIfUnused() {
+        if annotator.tool == nil, !annotator.hasContent { annotationBase = nil }
     }
 
     func returnKey() { if selection != nil { confirm(.save) } }
 
     func nudge(dx: CGFloat, dy: CGFloat) {
-        guard var sel = selection, case .adjusting = phase else { return }
+        guard !isLocked, var sel = selection, case .adjusting = phase else { return }
         let bounds = CGRect(origin: .zero, size: screenSize(sel.screen))
         var r = sel.rect.offsetBy(dx: dx, dy: dy)
         r.origin.x = min(max(0, r.minX), bounds.width - r.width)
@@ -239,6 +313,14 @@ final class SelectionOverlay {
     func confirm(_ action: SelectionAction) {
         guard let sel = selection else { return }
         let f = frozen[sel.screen]
+        if annotator.hasContent, let base = annotationBase {
+            // Marked up: the selected pixels with the marks drawn in (a picked window is then taken as it is on screen).
+            guard let out = annotator.render(on: base) else { finish(.cancelled); return }
+            if sel.wholeDisplay { finish(.display(out, scale: Double(f.scale), action: action)); return }
+            let area = RegionArea(rect: sel.rect.offsetBy(dx: f.screen.frame.minX, dy: f.screen.frame.minY), screenFrame: f.screen.frame)
+            finish(.region(out, scale: Double(f.scale), area: area, action: action))
+            return
+        }
         if let w = sel.window { finish(.window(w, action: action)); return }
         if sel.wholeDisplay { finish(.display(f.image, scale: Double(f.scale), action: action)); return }
         let rect = sel.rect.integral.intersection(CGRect(origin: .zero, size: f.screen.frame.size))
@@ -275,9 +357,10 @@ final class SelectionOverlay {
         return CGRect(x: out.minX, y: out.minY, width: max(4, out.width), height: max(4, out.height))
     }
 
-    private func refresh() {
+    func refresh() {
         for p in panels {
             p.contentView?.needsDisplay = true
+            (p.contentView as? OverlayView)?.layoutToolbar()
             if let v = p.contentView { p.invalidateCursorRects(for: v) }
         }
     }
@@ -300,19 +383,74 @@ final class OverlayWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
-final class OverlayView: NSView {
+@MainActor
+final class OverlayView: NSView, NSTextFieldDelegate {
     private let index: Int
     private let frozen: FrozenScreen
     private unowned let overlay: SelectionOverlay
-    /// Where the confirm toolbar's buttons were last drawn, for hit testing.
-    private var toolbarButtons: [(rect: CGRect, action: SelectionAction?)] = []
-    private var toolbarFrame: CGRect?
+    /// The toolbar under the selection (only on the display that has the selection).
+    private var toolbar: NSHostingView<QuickToolbar>!
+    private var toolbarFrame: CGRect? { toolbar.isHidden ? nil : toolbar.frame }
+    private var watcher: AnyCancellable?
+    /// The box being typed into with the text tool.
+    private var textField: NSTextField?
+    private var blurCache: [BlurKey: CGImage] = [:]
+
+    private struct BlurKey: Hashable {
+        var rect: [Double]; var strength: Int
+    }
 
     init(frame: NSRect, index: Int, frozen: FrozenScreen, overlay: SelectionOverlay) {
         self.index = index; self.frozen = frozen; self.overlay = overlay
         super.init(frame: frame)
+        toolbar = NSHostingView(rootView: makeToolbar())
+        toolbar.isHidden = true
+        addSubview(toolbar)
+        // Style picks change what a new mark looks like.
+        watcher = overlay.annotator.objectWillChange.sink { [weak self] in
+            DispatchQueue.main.async { self?.needsDisplay = true }
+        }
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: Toolbar
+
+    private func makeToolbar() -> QuickToolbar {
+        QuickToolbar(annotator: overlay.annotator, tool: overlay.annotator.tool) { [weak self] in self?.perform($0) }
+    }
+
+    private func perform(_ action: QuickToolbarAction) {
+        commitText()
+        switch action {
+        case let .tool(t): overlay.setTool(t)
+        case .undo: overlay.undo()
+        case .redo: overlay.redo()
+        case .edit: overlay.confirm(.edit)
+        case .pin: overlay.confirm(.pin)
+        case .copy: overlay.confirm(.copy)
+        case .save: overlay.confirm(.save)
+        case .cancel: overlay.cancel()
+        }
+        window?.makeFirstResponder(self)
+    }
+
+    /// Puts the toolbar under the selection's bottom-right corner (or above it, or inside it, whichever fits).
+    func layoutToolbar() {
+        guard let r = overlay.adjustingRect(onScreen: index) else {
+            if !toolbar.isHidden { toolbar.isHidden = true; window?.invalidateCursorRects(for: self) }
+            return
+        }
+        // A new tool shows or hides the options row: hand SwiftUI the new view so the size below is already the new one.
+        if toolbar.rootView.tool != overlay.annotator.tool { toolbar.rootView = makeToolbar() }
+        let size = toolbar.fittingSize
+        var origin = CGPoint(x: r.maxX - size.width, y: r.minY - 8 - size.height)
+        if origin.y < 8 { origin.y = r.maxY + 8 + size.height < bounds.height - 8 ? r.maxY + 8 : r.minY + 8 }
+        origin.x = min(max(8, origin.x), bounds.width - size.width - 8)
+        let frame = CGRect(origin: origin, size: size).integral
+        if toolbar.frame != frame { toolbar.frame = frame }
+        if toolbar.isHidden { toolbar.isHidden = false }
+        window?.invalidateCursorRects(for: self)
+    }
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -329,6 +467,11 @@ final class OverlayView: NSView {
             if overlay.mode == .display { addCursorRect(bounds, cursor: Self.cameraCursor); return }
             addCursorRect(bounds, cursor: .crosshair)
             guard let r = overlay.adjustingRect(onScreen: index) else { return }
+            if overlay.isLocked {
+                addCursorRect(r, cursor: overlay.annotator.tool == .text ? .iBeam : overlay.annotator.tool == nil ? .arrow : .crosshair)
+                if let t = toolbarFrame { addCursorRect(t, cursor: .arrow) }
+                return
+            }
             addCursorRect(r, cursor: .openHand)
             for (h, p) in SelectionOverlay.handlePoints(r) {
                 let cursor: NSCursor = switch h {
@@ -367,13 +510,14 @@ final class OverlayView: NSView {
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         MainActor.assumeIsolated {
-            // Toolbar first (the close button carries no action and cancels), then the selection's handles.
-            if let hit = toolbarButtons.first(where: { $0.rect.contains(p) }) {
-                if let action = hit.action { overlay.confirm(action) } else { overlay.cancel() }
+            // A click anywhere finishes the text being typed; with the text tool, a click in the selection starts a new one.
+            let wasTyping = textField != nil
+            commitText()
+            if overlay.annotator.tool == .text, let r = overlay.adjustingRect(onScreen: index), r.contains(p) {
+                if !wasTyping { beginText(at: p) }
                 return
             }
-            if toolbarFrame?.contains(p) == true { return }
-            let handle = overlay.adjustingRect(onScreen: index).flatMap { r in
+            let handle = overlay.isLocked ? nil : overlay.adjustingRect(onScreen: index).flatMap { r in
                 SelectionOverlay.handlePoints(r).first { hypot($0.1.x - p.x, $0.1.y - p.y) <= 8 }?.0
             }
             overlay.mouseDown(screen: index, at: p, clickCount: event.clickCount, handle: handle, onToolbar: nil)
@@ -388,7 +532,22 @@ final class OverlayView: NSView {
     override func rightMouseDown(with event: NSEvent) { MainActor.assumeIsolated { overlay.rightClick() } }
     override func keyDown(with event: NSEvent) {
         let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+        let chars = (event.charactersIgnoringModifiers ?? "").lowercased()
+        let command = event.modifierFlags.contains(.command), shift = event.modifierFlags.contains(.shift)
         MainActor.assumeIsolated {
+            if command {
+                switch chars {
+                case "z": if shift { overlay.redo() } else { overlay.undo() }
+                case "c": if overlay.isAdjusting { overlay.confirm(.copy) }
+                case "s": if overlay.isAdjusting { overlay.confirm(.save) }
+                default: break
+                }
+                return
+            }
+            if overlay.isAdjusting, let tool = QuickAnnotator.Tool.allCases.first(where: { $0.key == chars }) {
+                overlay.setTool(tool)
+                return
+            }
             switch event.keyCode {
             case 53: overlay.cancel()                           // Esc
             case 36, 76: overlay.returnKey()                    // Return
@@ -410,14 +569,12 @@ final class OverlayView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         MainActor.assumeIsolated {
             ctx.draw(frozen.image, in: bounds)
-            toolbarButtons = []
-            toolbarFrame = nil
             if overlay.mode == .display { drawDisplayPicker(); return }
 
             if let r = overlay.adjustingRect(onScreen: index) {
                 dim(except: r)
-                drawSelection(r, adjustable: true)
-                drawToolbar(below: r)
+                drawAnnotations(in: r, ctx)
+                drawSelection(r, adjustable: !overlay.isLocked)
                 drawHint()
             } else if let r = overlay.dragRect(onScreen: index) {
                 dim(except: r)
@@ -483,7 +640,7 @@ final class OverlayView: NSView {
         let border = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
         border.lineWidth = 1.5
         border.stroke()
-        for (_, p) in SelectionOverlay.handlePoints(r) {
+        for (_, p) in adjustable ? SelectionOverlay.handlePoints(r) : [] {
             let h = NSBezierPath(roundedRect: NSRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10), xRadius: 2, yRadius: 2)
             NSColor.white.setFill(); h.fill()
             NSColor.black.withAlphaComponent(0.4).setStroke(); h.lineWidth = 0.5; h.stroke()
@@ -495,59 +652,115 @@ final class OverlayView: NSView {
         drawPill([(label, false)], at: CGPoint(x: max(8, r.minX + (r.maxY + 34 > bounds.height ? 8 : 0)), y: y), height: 26)
     }
 
-    /// 取消 · 标注 · 复制 · 保存, under the selection's bottom-right corner (or above it, or inside it, whichever fits).
-    private func drawToolbar(below r: CGRect) {
-        let items: [(symbol: String, title: String?, action: SelectionAction?)] = [
-            ("x", nil, nil),
-            ("pencil", String(localized: "标注"), .edit),
-            ("copy", String(localized: "复制"), .copy),
-            ("check", String(localized: "保存"), .save),
-        ]
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        let pad: CGFloat = 5, h: CGFloat = 34, gap: CGFloat = 2
-        let widths: [CGFloat] = items.map { item in
-            guard let t = item.title else { return 36 }
-            return 16 + 6 + (t as NSString).size(withAttributes: [.font: font]).width + 22
+    /// The marks on the selection, drawn in its image space (pixels, origin top-left, y down) like the editor's canvas.
+    private func drawAnnotations(in r: CGRect, _ ctx: CGContext) {
+        let a = overlay.annotator
+        guard let base = overlay.annotationBase, !a.items.isEmpty || a.draft != nil else { return }
+        let s = CGFloat(a.pixelScale)
+        ctx.saveGState()
+        ctx.clip(to: r)
+        ctx.translateBy(x: r.minX, y: r.maxY)
+        ctx.scaleBy(x: 1 / s, y: -1 / s)
+        ctx.interpolationQuality = .high
+        for item in a.items { drawAnnotation(item, base: base, ctx) }
+        if let d = a.draft {
+            if a.isTyping, case let .text(origin, _) = d.shape {
+                // While typing only the coloured pill is drawn; the text field shows the text.
+                var pill = d
+                pill.shape = .text(origin: origin, string: "")
+                AnnotationRenderer.draw(pill, in: ctx)
+            } else if case let .blur(rect) = d.shape {
+                // Still being dragged: a light placeholder instead of a filter pass on every mouse move.
+                ctx.setFillColor(CGColor(gray: 0.5, alpha: 0.35))
+                ctx.fill(rect)
+            } else {
+                AnnotationRenderer.draw(d, in: ctx)
+            }
         }
-        let w = widths.reduce(0, +) + gap * CGFloat(items.count - 1) + pad * 2
-        let height = h + pad * 2
-        var origin = CGPoint(x: r.maxX - w, y: r.minY - 8 - height)
-        if origin.y < 8 { origin.y = r.maxY + 8 + height < bounds.height - 40 ? r.maxY + 8 : r.minY + 8 }
-        origin.x = min(max(8, origin.x), bounds.width - w - 8)
-        let frame = CGRect(origin: origin, size: CGSize(width: w, height: height))
-        toolbarFrame = frame
+        ctx.restoreGState()
+    }
 
-        let bg = NSBezierPath(roundedRect: frame, xRadius: 12, yRadius: 12)
-        NSColor(srgbRed: 30/255.0, green: 30/255.0, blue: 32/255.0, alpha: 0.96).setFill()
-        bg.fill()
-        NSColor.white.withAlphaComponent(0.14).setStroke()
-        bg.lineWidth = 0.5
-        bg.stroke()
-
-        var x = frame.minX + pad
-        for (i, item) in items.enumerated() {
-            let b = CGRect(x: x, y: frame.minY + pad, width: widths[i], height: h)
-            if item.action == .save {
-                NSColor(srgbRed: 10/255.0, green: 132/255.0, blue: 1, alpha: 1).setFill()
-                NSBezierPath(roundedRect: b, xRadius: 8, yRadius: 8).fill()
-            }
-            let sym: NSImage? = Tabler.image(item.symbol, size: 16, weight: 1.75, color: .white)
-            if let t = item.title {
-                let symSize = sym?.size ?? .zero
-                sym?.draw(in: CGRect(x: b.minX + 11, y: b.midY - symSize.height / 2, width: symSize.width, height: symSize.height))
-                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
-                let ts = (t as NSString).size(withAttributes: attrs)
-                (t as NSString).draw(at: CGPoint(x: b.minX + 11 + 16 + 6, y: b.midY - ts.height / 2), withAttributes: attrs)
-            } else if let sym {
-                sym.draw(in: CGRect(x: b.midX - sym.size.width / 2, y: b.midY - sym.size.height / 2, width: sym.size.width, height: sym.size.height))
-            }
-            toolbarButtons.append((b, item.action))
-            x += widths[i] + gap
+    private func drawAnnotation(_ item: Annotation, base: CGImage, _ ctx: CGContext) {
+        guard case let .blur(rect) = item.shape else { AnnotationRenderer.draw(item, in: ctx); return }
+        let key = BlurKey(rect: [rect.minX, rect.minY, rect.width, rect.height], strength: item.blurStrength)
+        if blurCache[key] == nil {
+            blurCache[key] = AnnotationRenderer.blurredPatch(of: base, rect: rect, annotation: item, imageWidth: Double(base.width))
+            if blurCache.count > 60 { blurCache = blurCache.filter { $0.key == key } }
+        }
+        if let patch = blurCache[key] {
+            AnnotationRenderer.drawImage(patch, in: rect.integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height)), ctx)
         }
     }
 
+    // MARK: Text tool
+
+    private func beginText(at viewPoint: CGPoint) {
+        let a = overlay.annotator.beginText(at: overlay.imagePoint(viewPoint))
+        let s = CGFloat(overlay.annotator.pixelScale)
+        let field = NSTextField(string: "")
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = AnnotationRenderer.font(size: a.fontSize / s)
+        field.textColor = a.color.luminance > 0.7 ? NSColor(white: 0.08, alpha: 1) : .white
+        field.delegate = self
+        field.cell?.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        addSubview(field, positioned: .below, relativeTo: toolbar)
+        textField = field
+        positionTextField()
+        window?.makeFirstResponder(field)
+        needsDisplay = true
+    }
+
+    /// Lines the field's text up with where the annotation will draw it (inside the pill's padding).
+    private func positionTextField() {
+        guard let field = textField, let r = overlay.adjustingRect(onScreen: index),
+              let a = overlay.annotator.draft, case let .text(origin, _) = a.shape else { return }
+        let s = CGFloat(overlay.annotator.pixelScale)
+        let pad = CGSize(width: a.fontSize * 0.45 / s, height: a.fontSize * 0.28 / s)
+        let measured = AnnotationRenderer.measureText(field.stringValue.isEmpty ? " " : field.stringValue, fontSize: a.fontSize, background: false)
+        let height = measured.height / s
+        let top = r.maxY - origin.y / s - pad.height
+        field.frame = CGRect(x: r.minX + origin.x / s + pad.width, y: top - height, width: max(measured.width / s + 24, 80), height: height)
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        guard let field = textField else { return }
+        overlay.annotator.updateText(field.stringValue)
+        positionTextField()
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if selector == #selector(NSResponder.insertNewline(_:)) { commitText(); return true }
+        if selector == #selector(NSResponder.cancelOperation(_:)) { closeTextField(); overlay.annotator.cancelText(); return true }
+        return false
+    }
+
+    /// Finishes the text being typed, if any (empty text is dropped).
+    private func commitText() {
+        guard let field = textField else { return }
+        let text = field.stringValue
+        closeTextField()
+        overlay.annotator.commitText(text)
+    }
+
+    private func closeTextField() {
+        guard let field = textField else { return }
+        textField = nil
+        field.delegate = nil
+        field.removeFromSuperview()
+        window?.makeFirstResponder(self)
+        needsDisplay = true
+    }
+
     private func drawHint() {
-        let parts: [(String, Bool)] = MainActor.assumeIsolated { overlay.isAdjusting }
+        let locked = MainActor.assumeIsolated { overlay.isLocked }
+        let parts: [(String, Bool)] = locked
+            ? [("⌘Z", true), (String(localized: "撤销"), false), ("↩", true), (String(localized: "保存"), false), ("⌘C", true), (String(localized: "复制"), false),
+               (String(localized: "右键"), true), (String(localized: "放下工具"), false), ("Esc", true), (String(localized: "取消"), false)]
+            : MainActor.assumeIsolated { overlay.isAdjusting }
             ? [(String(localized: "拖动边角调整"), false), (String(localized: "框内拖动移动"), false), ("↩", true), (String(localized: "或双击保存"), false),
                (String(localized: "右键"), true), (String(localized: "重新选择"), false), ("Esc", true), (String(localized: "取消"), false)]
             : [(String(localized: "点击截取此窗口"), false), (String(localized: "拖动自选区域"), false), ("⇧", true), (String(localized: "锁定比例"), false),
@@ -578,3 +791,4 @@ final class OverlayView: NSView {
         text.draw(at: NSPoint(x: rect.minX + 13, y: rect.minY + (height - size.height) / 2))
     }
 }
+

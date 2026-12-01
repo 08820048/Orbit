@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class EditorModel: ObservableObject {
     enum Tool: String, CaseIterable, Identifiable {
-        case select, arrow, rectangle, ellipse, line, text, marker, highlight, blur, crop
+        case select, arrow, rectangle, ellipse, line, pen, text, marker, highlight, blur, crop
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ final class EditorModel: ObservableObject {
             case .rectangle: String(localized: "矩形")
             case .ellipse: String(localized: "椭圆")
             case .line: String(localized: "直线")
+            case .pen: String(localized: "画笔")
             case .text: String(localized: "文字")
             case .marker: String(localized: "序号")
             case .highlight: String(localized: "荧光笔")
@@ -29,6 +30,7 @@ final class EditorModel: ObservableObject {
             case .rectangle: "square"
             case .ellipse: "circle"
             case .line: "line"
+            case .pen: "pencil"
             case .text: "letter-t"
             case .marker: "circle-number-1"
             case .highlight: "highlight"
@@ -43,6 +45,7 @@ final class EditorModel: ObservableObject {
             case .rectangle: "r"
             case .ellipse: "o"
             case .line: "l"
+            case .pen: "p"
             case .text: "t"
             case .marker: "n"
             case .highlight: "h"

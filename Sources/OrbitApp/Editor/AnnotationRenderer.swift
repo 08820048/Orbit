@@ -70,6 +70,9 @@ enum AnnotationRenderer {
             ctx.fillPath()
         case let .marker(center):
             drawMarker(center, a, ctx)
+        case let .pen(points):
+            ctx.addPath(penPath(points))
+            ctx.strokePath()
         case .blur:
             break
         }
@@ -98,6 +101,21 @@ enum AnnotationRenderer {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
         text.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attrs)
         NSGraphicsContext.current = previous
+    }
+
+    /// A freehand stroke smoothed through the midpoints of the sampled points, so mouse jitter does not show as corners.
+    static func penPath(_ points: [CGPoint]) -> CGPath {
+        let path = CGMutablePath()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        if points.count == 1 { path.addLine(to: first); return path }
+        if points.count == 2 { path.addLine(to: points[1]); return path }
+        for i in 1..<points.count - 1 {
+            let mid = CGPoint(x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2)
+            path.addQuadCurve(to: mid, control: points[i])
+        }
+        path.addLine(to: points[points.count - 1])
+        return path
     }
 
     private static func drawArrow(_ from: CGPoint, _ to: CGPoint, width: Double, _ ctx: CGContext) {

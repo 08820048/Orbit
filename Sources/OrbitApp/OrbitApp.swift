@@ -746,7 +746,11 @@ enum CaptureSelfTest {
         var result: SelectionResult?
         let overlay = SelectionOverlay(frozen: [FrozenScreen(screen: screen, image: cg)], windows: [], mode: .smart) { result = $0 }
         let view = OverlayView(frame: NSRect(origin: .zero, size: screen.frame.size), index: 0, frozen: FrozenScreen(screen: screen, image: cg), overlay: overlay)
+        // In a window that is never shown, so the SwiftUI toolbar lays out as it does in the real overlay.
+        let host = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        host.contentView = view
         func snap(_ name: String) {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))     // let the toolbar settle into its new size
             guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name))
@@ -760,10 +764,47 @@ enum CaptureSelfTest {
         overlay.mouseDown(screen: 0, at: CGPoint(x: 900, y: 640), clickCount: 1, handle: .ne, onToolbar: nil)
         overlay.mouseDragged(screen: 0, to: CGPoint(x: 1000, y: 700), square: false)
         overlay.mouseUp(screen: 0)
+        view.layoutToolbar()
         snap("overlay-resized.png")
+
+        // Drawing on the selection with the toolbar's tools, then erase / undo / redo.
+        func say(_ s: String) { FileHandle.standardError.write(Data("SELFTEST overlay \(s)\n".utf8)) }
+        func stroke(_ tool: QuickAnnotator.Tool, _ points: [CGPoint], shift: Bool = false) {
+            if overlay.annotator.tool != tool { overlay.setTool(tool) }
+            overlay.mouseDown(screen: 0, at: points[0], clickCount: 1, handle: nil, onToolbar: nil)
+            for p in points.dropFirst() { overlay.mouseDragged(screen: 0, to: p, square: shift) }
+            overlay.mouseUp(screen: 0)
+        }
+        stroke(.rectangle, [CGPoint(x: 340, y: 600), CGPoint(x: 560, y: 680)])
+        stroke(.arrow, [CGPoint(x: 680, y: 330), CGPoint(x: 560, y: 590)])
+        stroke(.pen, (0...40).map { CGPoint(x: 330 + Double($0) * 8, y: 420 + sin(Double($0) / 3) * 30) })
+        stroke(.highlight, [CGPoint(x: 720, y: 640), CGPoint(x: 940, y: 610)])
+        stroke(.mosaic, [CGPoint(x: 760, y: 300), CGPoint(x: 960, y: 420)])
+        stroke(.marker, [CGPoint(x: 720, y: 520)])
+        stroke(.marker, [CGPoint(x: 790, y: 520)])
+        _ = overlay.annotator.beginText(at: overlay.imagePoint(CGPoint(x: 340, y: 560)))
+        overlay.annotator.commitText("Quick note 快速标注")
+        overlay.annotator.color = .blue
+        stroke(.ellipse, [CGPoint(x: 600, y: 280), CGPoint(x: 700, y: 340)])
+        let drawn = overlay.annotator.items.count
+        view.layoutToolbar()
+        snap("overlay-annotate.png")
+        stroke(.eraser, [CGPoint(x: 600, y: 310), CGPoint(x: 650, y: 340)])        // across the ellipse's left edge
+        let erased = overlay.annotator.items.count
+        overlay.undo()
+        let undone = overlay.annotator.items.count
+        overlay.redo(); overlay.undo()
+        say("marks drawn \(drawn), after eraser \(erased), after undo \(undone), locked \(overlay.isLocked)")
+        overlay.setTool(.mosaic)
+        view.layoutToolbar()
+        snap("overlay-mosaic-options.png")
+
         overlay.confirm(.save)
         if case let .region(image, s, area, action)? = result {
             FileHandle.standardError.write(Data("SELFTEST overlay region \(image.width)x\(image.height) scale \(s) rect \(area.rect) action \(action)\n".utf8))
+            if let dest = CGImageDestinationCreateWithURL(dir.appendingPathComponent("overlay-output.png") as CFURL, "public.png" as CFString, 1, nil) {
+                CGImageDestinationAddImage(dest, image, nil); CGImageDestinationFinalize(dest)
+            }
         } else {
             FileHandle.standardError.write(Data("SELFTEST overlay FAILED: \(String(describing: result))\n".utf8))
         }

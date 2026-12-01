@@ -279,7 +279,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case .marker:
             // One click, one numbered circle.
             model.add(model.makeAnnotation(.marker(center: p)))
-        case .arrow, .line, .rectangle, .ellipse, .blur, .highlight:
+        case .arrow, .line, .rectangle, .ellipse, .blur, .highlight, .pen:
             let shape = Self.initialShape(for: model.tool, at: p)
             draft = model.makeAnnotation(shape)
             drag = .creating(start: p)
@@ -295,6 +295,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case .rectangle: .rectangle(CGRect(origin: p, size: .zero))
         case .ellipse: .ellipse(CGRect(origin: p, size: .zero))
         case .highlight: .highlight(CGRect(origin: p, size: .zero))
+        case .pen: .pen(points: [p])
         default: .blur(CGRect(origin: p, size: .zero))
         }
     }
@@ -312,6 +313,10 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
             case .ellipse: d.shape = .ellipse(GeometryTools.rect(from: start, to: p, square: shift))
             case .highlight: d.shape = .highlight(GeometryTools.rect(from: start, to: p, square: false).intersection(model.fullRect))
             case .blur: d.shape = .blur(GeometryTools.rect(from: start, to: p, square: false).intersection(model.fullRect))
+            case let .pen(points):
+                // Skip samples closer than a view point or so: they add size without adding shape.
+                if let last = points.last, hypot(p.x - last.x, p.y - last.y) < tolerance / 4 { return }
+                d.shape = .pen(points: points + [p])
             default: break
             }
             draft = d
@@ -348,6 +353,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         switch a.shape {
         case let .arrow(p, q), let .line(p, q): return hypot(q.x - p.x, q.y - p.y) >= 8
         case let .rectangle(r), let .ellipse(r), let .blur(r), let .highlight(r): return r.width >= 6 && r.height >= 6
+        case let .pen(points): return points.count >= 2
         default: return true
         }
     }
