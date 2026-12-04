@@ -185,9 +185,7 @@ struct ShareHubView: View {
             }
         }
         .frame(width: 320).frame(maxHeight: .infinity, alignment: .top)
-        // Flush with the window's right edge, like a system inspector.
-        .background(Theme.surface)
-        .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 1) }
+        // No panel and no divider: the inspector sits on the same glass ground as the preview.
     }
 
     @ViewBuilder
@@ -728,7 +726,8 @@ struct AppPickerSheet: View {
         }
         .padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 20)
         .frame(width: 900, height: 720)
-        .background(WindowBackground())
+        // Sheets stay opaque: the glass belongs to the window behind them.
+        .background(Theme.window)
         .foregroundStyle(Theme.text)
         .onAppear { if custom.activeGroup == nil { custom.activeGroup = custom.doc.groups.first?.id } }
         .sheet(item: $editing) { app in
@@ -968,7 +967,7 @@ struct CustomAppSheet: View {
             }
         }
         .padding(24).frame(width: 560, height: 520)
-        .background(WindowBackground())
+        .background(Theme.window)
         .foregroundStyle(Theme.text)
     }
 

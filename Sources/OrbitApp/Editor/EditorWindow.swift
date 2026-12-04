@@ -28,7 +28,8 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         w.titleVisibility = .hidden
         w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 820, height: 560)
-        w.backgroundColor = Theme.nsWindow
+        w.isOpaque = false
+        w.backgroundColor = .clear
         w.contentView = NSHostingView(rootView: EditorView(model: model, controller: self))
         w.delegate = self
         w.center()

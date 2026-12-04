@@ -301,8 +301,8 @@ private struct ScreenshotDetail: View {
                     if let i = index { Text("\(i + 1) / \(all.count)").font(.system(size: 13)).foregroundStyle(Theme.text2) }
                 }
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface)
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.ultraThinMaterial)
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(GlassLook.hairline, lineWidth: 0.5))
                     if let image {
                         Image(nsImage: image).resizable().scaledToFit().padding(28).shadow(color: .black.opacity(0.18), radius: 10, y: 4)
                             .onTapGesture(count: 2) { capture.edit(record) }
@@ -371,8 +371,7 @@ private struct ScreenshotDetail: View {
     private func arrow(_ name: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             TIcon(name, size: 16).foregroundStyle(Theme.text).frame(width: 32, height: 32)
-                .background(Theme.surface, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
+                .glassSurface(shape: AnyShape(Circle()), interactive: true)
         }
         .buttonStyle(.plain).opacity(enabled ? 1 : 0.25).disabled(!enabled)
     }

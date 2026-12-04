@@ -61,8 +61,8 @@
 
 ## 系统要求
 
-- macOS 14.0 及以上
-- 从源码构建需要 **完整的 Xcode**（Swift 6 工具链）。只装命令行工具（Command Line Tools）无法编译 SwiftUI 的宏，会报 `external macro implementation ... could not be found`。
+- macOS 26.0 及以上
+- 从源码构建需要 **Xcode 26 或更新版本**（Swift 6.2 工具链）。只装命令行工具（Command Line Tools）无法编译 SwiftUI 的宏，会报 `external macro implementation ... could not be found`。
 
 ## 从源码构建
 

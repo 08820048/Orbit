@@ -164,7 +164,7 @@ struct OrbitApp: App {
             RootView()
                 .environmentObject(model)
                 .frame(minWidth: 1080, minHeight: 720)
-                .task { await RenderCheck.runIfRequested(model); await CaptureSelfTest.runIfRequested(model) }
+                .task { await RenderCheck.windowPreviewIfRequested(model); await RenderCheck.runIfRequested(model); await CaptureSelfTest.runIfRequested(model) }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
@@ -245,6 +245,7 @@ struct RootView: View {
         }
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
+        .glassWindow()
     }
 }
 
@@ -319,7 +320,7 @@ struct TopBar: View {
             }
         }
         .padding(2)
-        .background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassSurface(radius: 8, interactive: true)
         .frame(maxWidth: .infinity).frame(height: 52)
     }
 }
@@ -373,9 +374,111 @@ enum RenderCheck {
         return first
     }
 
+    /// One window as the WindowServer sees it, including vibrancy and glass. Needs Screen Recording permission.
+    /// `CGWindowListCreateImage` is deprecated (the SDK marks it unavailable), but it is the only capture that keeps
+    /// the window composited over the desktop — ScreenCaptureKit isolates the window and loses the vibrancy. Dev tool only.
+    private typealias WindowImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+
+    private static let windowListCreateImage: WindowImage? = {
+        guard let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY),
+              let symbol = dlsym(handle, "CGWindowListCreateImage") else { return nil }
+        return unsafeBitCast(symbol, to: WindowImage.self)
+    }()
+
+    @MainActor
+    private static func windowImage(_ window: NSWindow) -> CGImage? {
+        let option = CGWindowListOption.optionIncludingWindow.rawValue
+        let imageOptions = CGWindowImageOption.boundsIgnoreFraming.rawValue | CGWindowImageOption.bestResolution.rawValue
+        return windowListCreateImage?(.null, option, CGWindowID(window.windowNumber), imageOptions)?.takeRetainedValue()
+    }
+
     /// `ORBIT_LIGHT=1` renders the screens in light mode (default: dark).
     static var isLight: Bool { ProcessInfo.processInfo.environment["ORBIT_LIGHT"] != nil }
     static var scheme: ColorScheme { isLight ? .light : .dark }
+
+    /// `--window-preview <dir>`: shows the real window and captures it with the WindowServer, one PNG per section.
+    /// `ImageRenderer` cannot draw vibrancy, so this is the only way to check the glass look.
+    @MainActor
+    static func windowPreviewIfRequested(_ model: AppModel) async {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--window-preview"), i + 1 < args.count else { return }
+        let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        guard let window = WindowOpener.mainWindow else {
+            FileHandle.standardError.write(Data("PREVIEW no main window\n".utf8)); exit(2)
+        }
+        model.hasOnboarded = true
+        NSApp.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        NSApp.activate(ignoringOtherApps: true)
+        await model.refresh()
+        let first = seedSampleScreenshots(model)
+        // Suspend instead of spinning the run loop: the window has to redraw (and load thumbnails) between shots.
+        func capture(_ name: String) async {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard let cg = windowImage(window),
+                  let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { return }
+            try? png.write(to: dir.appendingPathComponent("window-\(name).png"))
+        }
+        for (name, section) in [("screenshots", AppModel.Section.screenshots), ("settings", .settings), ("share", .share)] {
+            model.section = section
+            await capture(name)
+        }
+        if let first {
+            model.section = .screenshots
+            model.openShot = first
+            await capture("screenshot-detail")
+            model.openShot = nil
+        }
+        model.custom.doc.mode = .usage
+        model.section = .share
+        await capture("share-usage")
+        // The floating capture HUD is its own panel: show the real one and capture it too.
+        let hud = CaptureToolbarController()
+        hud.show(current: .region)
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        if let panel = NSApp.windows.first(where: { $0 is NSPanel && $0.level.rawValue > NSWindow.Level.floating.rawValue }),
+           let cg = windowImage(panel),
+           let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+            try? png.write(to: dir.appendingPathComponent("window-hud.png"))
+        }
+        hud.hide()
+        // The selection toolbar over a deliberately bright backdrop: the worst case for white icons.
+        let annotator = QuickAnnotator()
+        annotator.tool = .arrow
+        // White on one half (contrast worst case) and a bright gradient on the other (does the glass show its backdrop?).
+        let hudHost = NSHostingView(rootView:
+            ZStack {
+                HStack(spacing: 0) {
+                    Color.white
+                    LinearGradient(colors: [.orange, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                QuickToolbar(annotator: annotator, tool: .arrow) { _ in }
+            }.frame(width: 820, height: 150)
+        )
+        let hudWindow = NSWindow(contentRect: NSRect(x: 240, y: 240, width: 820, height: 150),
+                                 styleMask: [.borderless], backing: .buffered, defer: false)
+        hudWindow.isOpaque = true
+        hudWindow.backgroundColor = .white
+        hudWindow.contentView = hudHost
+        hudWindow.orderFrontRegardless()
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        if let cg = windowImage(hudWindow),
+           let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+            try? png.write(to: dir.appendingPathComponent("window-hud-light.png"))
+        }
+        hudWindow.close()
+        // The editor has its own window: open a real one so the glass there is checked too.
+        if let first {
+            EditorManager.shared.open(first, capture: model.capture)
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if let editor = NSApp.windows.first(where: { $0 is EditorWindow }),
+               let cg = windowImage(editor),
+               let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+                try? png.write(to: dir.appendingPathComponent("window-editor.png"))
+            }
+        }
+        exit(0)
+    }
     static func runIfRequested(_ model: AppModel) async {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--render-check"), i + 1 < args.count else { return }

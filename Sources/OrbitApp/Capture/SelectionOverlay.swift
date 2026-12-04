@@ -416,6 +416,8 @@ final class OverlayWindow: NSWindow {
         acceptsMouseMovedEvents = true
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        // The selection UI is a dark HUD whatever the system appearance: that is also what makes the glass toolbar dark.
+        appearance = NSAppearance(named: .darkAqua)
         setFrame(screen.frame, display: false)
     }
     override var canBecomeKey: Bool { true }

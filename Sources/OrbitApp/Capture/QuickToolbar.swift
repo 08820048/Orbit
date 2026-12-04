@@ -16,7 +16,6 @@ struct QuickToolbar: View {
     let tool: QuickAnnotator.Tool?
     let perform: (QuickToolbarAction) -> Void
 
-    private static let surface = Color(red: 30/255, green: 30/255, blue: 32/255).opacity(0.96)
     private static let accent = Color(red: 10/255, green: 132/255, blue: 1)
 
     var body: some View {
@@ -25,6 +24,7 @@ struct QuickToolbar: View {
             if let tool { optionsBar(tool) }
         }
         .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .fixedSize()
     }
 
@@ -58,8 +58,7 @@ struct QuickToolbar: View {
             .help(Text("保存") + Text("  ↩"))
         }
         .padding(5)
-        .background(Self.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .hudGlass(radius: 12, blursDesktop: false)
     }
 
     private var divider: some View {
@@ -114,8 +113,7 @@ struct QuickToolbar: View {
         }
         .padding(5)
         .frame(height: 38)
-        .background(Self.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .hudGlass(radius: 10, blursDesktop: false)
     }
 
     private var separator: some View { Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 16) }

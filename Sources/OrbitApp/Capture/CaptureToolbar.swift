@@ -28,6 +28,7 @@ final class CaptureToolbarController {
         p.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
         p.isOpaque = false
         p.backgroundColor = .clear
+        p.appearance = NSAppearance(named: .darkAqua)
         p.hasShadow = true
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
@@ -74,9 +75,9 @@ private struct CaptureToolbarView: View {
             }
         }
         .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .padding(5)
-        .background(Color(red: 30/255, green: 30/255, blue: 32/255).opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .hudGlass(radius: 12)
         .padding(10)
     }
 }

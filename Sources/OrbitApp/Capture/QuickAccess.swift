@@ -31,6 +31,7 @@ final class QuickAccessController {
         p.level = .floating
         p.isOpaque = false
         p.backgroundColor = .clear
+        p.appearance = NSAppearance(named: .darkAqua)
         p.hasShadow = false
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
@@ -108,11 +109,11 @@ private struct QuickAccessView: View {
         }
         .padding(8)
         .frame(width: 268)
-        .background(Color(red: 30/255, green: 30/255, blue: 32/255).opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .hudGlass(radius: 12)
         .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
         .padding(20)   // room for the shadow inside the panel
         .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .onHover { hovering = $0 }
         .onReceive(tick) { _ in
             guard !hovering else { return }
@@ -152,6 +153,7 @@ enum CountdownHUD {
         p.level = .screenSaver
         p.isOpaque = false
         p.backgroundColor = .clear
+        p.appearance = NSAppearance(named: .darkAqua)
         p.hasShadow = false
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]

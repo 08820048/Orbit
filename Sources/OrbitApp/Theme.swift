@@ -2,8 +2,9 @@ import AppKit
 import OrbitCore
 import SwiftUI
 
-// Design tokens from the approved Doop canvas 1P9XWTp5lc (UI v2): native macOS look, neutral greys, system blue only for the main
-// action and selection, light and dark follow the system. Flat everywhere: no gradients, bevels or glows.
+// Design tokens. Neutral greys, system blue only for the main action and selection, light and dark follow the system.
+// Surfaces are macOS 26 Liquid Glass. The window ground is NSVisualEffectView (the only way to blur the desktop
+// behind a window); offscreen renders use solid fills because they have no window to show the effect.
 
 extension Color {
     init(hex: UInt32, opacity: Double = 1) {
@@ -53,15 +54,174 @@ enum Theme {
     static let accentHi = accent
     static let accentLo = accent
     static let danger = Color.dynamic(dark: (0xFF453A, 1), light: (0xFF3B30, 1))
+}
 
-    // Kept for older call sites; all flat now.
-    static let glassHairline = line
-    static let trough = control
+// MARK: - Native glass
 
-    /// Window background as an AppKit colour (for NSWindow).
-    static let nsWindow = NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        ? NSColor(srgbRed: 0x1C / 255.0, green: 0x1C / 255.0, blue: 0x1E / 255.0, alpha: 1)
-        : NSColor(srgbRed: 0xF5 / 255.0, green: 0xF5 / 255.0, blue: 0xF7 / 255.0, alpha: 1) }
+/// Shared details of the glass surfaces. All system API; the only fallback is for offscreen renders, which have no
+/// real window and therefore no glass.
+enum GlassLook {
+    /// Offscreen verification renders cannot show glass (ImageRenderer has no window, cacheDisplay loses the effect):
+    /// draw solid surfaces there instead. `--window-preview` is the opposite: it is the one that shows real glass.
+    static var flat: Bool {
+        let args = CommandLine.arguments
+        return ProcessInfo.processInfo.environment["ORBIT_FLAT"] != nil
+            || args.contains("--render-check")
+            || args.contains { $0.hasSuffix("-selftest") }
+    }
+
+    /// Hairline along the edge of a glass surface.
+    static let hairline = Color.dynamic(dark: (0xFFFFFF, 0.13), light: (0x000000, 0.07))
+    /// The window's own tint over the desktop blur: keeps text readable without hiding the wallpaper.
+    static let windowTint = Color.dynamic(dark: (0x0B0B0F, 0.68), light: (0xE9E9EE, 0.62))
+    /// Lifts a glass card off the window backdrop; glass alone nearly disappears over a pale background.
+    static let cardTint = Color.dynamic(dark: (0xFFFFFF, 0.07), light: (0xFFFFFF, 0.45))
+    /// Solid stand-in for HUD panels in flat renders.
+    static let hudFallback = Color(hex: 0x1E1E20)
+}
+
+/// An AppKit visual-effect view. The window backdrop needs this: SwiftUI materials cannot blur what is behind the
+/// window, only what is inside it.
+struct VisualEffectView: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+    var blending: NSVisualEffectView.BlendingMode = .behindWindow
+    var state: NSVisualEffectView.State = .followsWindowActiveState
+    var emphasized = false
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        apply(to: view)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) { apply(to: view) }
+
+    private func apply(to view: NSVisualEffectView) {
+        view.material = material
+        view.blendingMode = blending
+        view.state = state
+        view.isEmphasized = emphasized
+    }
+}
+
+/// Makes the enclosing window transparent, so the backdrop can show the desktop through it. Most visible on the main
+/// window and the editor; floating panels already do this themselves.
+struct WindowGlassConfigurator: NSViewRepresentable {
+    final class Probe: NSView {
+        var configure: ((NSWindow) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { configure?(window) }
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.configure = { window in
+            guard !GlassLook.flat else { return }
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.titlebarAppearsTransparent = true
+        }
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {}
+}
+
+/// The window ground: the desktop, blurred and tinted by the system. Solid in offscreen renders.
+struct WindowBackdrop: View {
+    var body: some View {
+        ZStack {
+            if GlassLook.flat {
+                Theme.window
+            } else {
+                // Desaturate the wallpaper a little: a screenshot library reads better on a neutral frosted ground.
+                VisualEffectView(material: .underWindowBackground, blending: .behindWindow)
+                    .saturation(0.2)
+                GlassLook.windowTint
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// A glass-filled shape: Liquid Glass, or a solid fill in flat renders.
+private struct GlassSurfaceModifier: ViewModifier {
+    var shape: AnyShape
+    var tint: Color?
+    var interactive: Bool
+    var elevated: Bool
+
+    func body(content: Content) -> some View {
+        if GlassLook.flat {
+            content
+                .background(Theme.surface, in: shape)
+                .overlay(shape.stroke(Theme.line, lineWidth: 0.5))
+        } else {
+            content
+                .glassEffect(Glass.regular.tint(tint ?? GlassLook.cardTint).interactive(interactive), in: shape)
+                .overlay(shape.stroke(GlassLook.hairline, lineWidth: 0.5))
+                .shadow(color: .black.opacity(elevated ? 0.10 : 0), radius: elevated ? 16 : 0, y: elevated ? 7 : 0)
+        }
+    }
+}
+
+/// A dark, blurred panel that floats over the desktop (screenshot tools, the corner thumbnail).
+private struct HUDGlassModifier: ViewModifier {
+    var radius: CGFloat
+    /// Panels blur what is behind their own window; the selection toolbar is a view inside the full-screen overlay and
+    /// has to blur that window's own content (the frozen screenshot) instead.
+    var blursDesktop: Bool
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+
+    func body(content: Content) -> some View {
+        if GlassLook.flat {
+            content
+                .background(GlassLook.hudFallback, in: shape)
+                .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        } else {
+            // A dark frosted material, not Liquid Glass: the light variant of glass disappears over a white
+            // screenshot, and the dark variant goes opaque; both hide either the icons or the backdrop.
+            content
+                .background {
+                    ZStack {
+                        // `.active` keeps the frosted look even when the panel's window is not key.
+                        VisualEffectView(material: .hudWindow,
+                                         blending: blursDesktop ? .behindWindow : .withinWindow,
+                                         state: .active)
+                        shape.fill(Color.black.opacity(0.42))
+                    }
+                    .clipShape(shape)
+                }
+                .overlay(shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
+        }
+    }
+}
+
+extension View {
+    /// A glass card / toolbar / pill.
+    func glassSurface(radius: CGFloat = 12, tint: Color? = nil, interactive: Bool = false,
+                      elevated: Bool = false) -> some View {
+        glassSurface(shape: AnyShape(RoundedRectangle(cornerRadius: radius, style: .continuous)),
+                     tint: tint, interactive: interactive, elevated: elevated)
+    }
+
+    func glassSurface(shape: AnyShape, tint: Color? = nil, interactive: Bool = false,
+                      elevated: Bool = false) -> some View {
+        modifier(GlassSurfaceModifier(shape: shape, tint: tint, interactive: interactive, elevated: elevated))
+    }
+
+    /// A floating HUD panel over the desktop. Pass `blursDesktop: false` for a HUD living inside a bigger window.
+    func hudGlass(radius: CGFloat = 12, blursDesktop: Bool = true) -> some View {
+        modifier(HUDGlassModifier(radius: radius, blursDesktop: blursDesktop))
+    }
+
+    /// Let the desktop show through this view's window.
+    func glassWindow() -> some View {
+        background(WindowGlassConfigurator().frame(width: 0, height: 0))
+    }
 }
 
 /// Indices into the Glass icon pack (file number = index).
@@ -127,8 +287,7 @@ struct GlassIcon: View {
 struct GlassPanel: ViewModifier {
     var radius: CGFloat = 20
     func body(content: Content) -> some View {
-        content
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        content.glassSurface(radius: radius, elevated: true)
     }
 }
 
@@ -156,12 +315,23 @@ private struct FlatButtonBody: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(primary ? Color.white : Theme.text)
             .padding(.horizontal, 12).frame(height: 28)
-            .background(primary ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(hovering && enabled ? Theme.controlStrong : Theme.control),
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .brightness(primary ? (pressed ? -0.08 : hovering && enabled ? 0.05 : 0) : (pressed ? -0.03 : 0))
+            .background { fill(pressed: pressed) }
             .opacity(enabled ? 1 : 0.4)
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             .onHover { hovering = $0 }
+    }
+
+    @ViewBuilder private func fill(pressed: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        if primary {
+            shape.fill(Theme.accent)
+                .brightness(pressed ? -0.08 : hovering && enabled ? 0.05 : 0)
+        } else {
+            shape.fill(.thinMaterial)
+                .overlay(shape.fill(hovering && enabled ? Theme.controlStrong : Theme.control))
+                .overlay(shape.stroke(GlassLook.hairline, lineWidth: 0.5))
+                .brightness(pressed ? -0.03 : 0)
+        }
     }
 }
 
@@ -184,7 +354,14 @@ struct IconButton: View {
             .padding(.horizontal, title == nil ? 0 : 8)
             .frame(minWidth: 30).frame(height: 28)
             .foregroundStyle(on ? Theme.text : Theme.text2)
-            .background(on ? Theme.controlStrong : hovering && enabled ? Theme.control : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+                if on || (hovering && enabled) {
+                    shape.fill(.thinMaterial)
+                        .overlay(shape.fill(on ? Theme.controlStrong : Theme.control))
+                        .overlay(shape.stroke(GlassLook.hairline, lineWidth: 0.5))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
@@ -194,9 +371,9 @@ struct IconButton: View {
     }
 }
 
-/// Flat window ground.
+/// The window ground: native desktop vibrancy, or a solid colour for offscreen renders.
 struct WindowBackground: View {
-    var body: some View { Theme.window.ignoresSafeArea() }
+    var body: some View { WindowBackdrop() }
 }
 
 /// Segmented control: a neutral track with a raised chip for the selection, like the system's.
@@ -229,7 +406,7 @@ struct GlassSegmented<T: Hashable>: View {
             }
         }
         .padding(2)
-        .background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassSurface(radius: 8, interactive: true)
     }
 }
 
@@ -277,7 +454,7 @@ struct GlassToggle: View {
 
 /// ScrollView that can be flattened for offscreen verification renders (ImageRenderer skips ScrollView content).
 struct OScroll<Content: View>: View {
-    static var flat: Bool { ProcessInfo.processInfo.environment["ORBIT_FLAT"] != nil }
+    static var flat: Bool { GlassLook.flat }
     @ViewBuilder var content: Content
     var body: some View {
         if Self.flat {

@@ -14,7 +14,7 @@ struct EditorView: View {
             EditorCanvas(model: model)
             statusBar
         }
-        .background(Theme.window)
+        .background(WindowBackdrop())
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
         // Hidden buttons that only carry keyboard shortcuts.
@@ -80,7 +80,7 @@ struct EditorView: View {
                 .help("美化：背景、边距、圆角、阴影、外框")
                 .popover(isPresented: $model.showBeautifyPanel, arrowEdge: .bottom) { BeautifyPanel(model: model) }
         }
-        .padding(2).background(Theme.control, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(2).glassSurface(radius: 8, interactive: true)
     }
 
     private func toolGlyph(_ tool: EditorModel.Tool) -> some View { TIcon(tool.symbol, size: 16) }
@@ -223,7 +223,7 @@ struct EditorView: View {
                     .onTapGesture { onSelect(o) }
             }
         }
-        .padding(2).background(Theme.trough, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(2).glassSurface(radius: 8, interactive: true)
     }
 
     private var cropRatios: some View {

@@ -14,8 +14,7 @@ struct SettingsGroup<C: View>: View {
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, 16).padding(.vertical, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                .glassSurface(radius: 10, elevated: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
